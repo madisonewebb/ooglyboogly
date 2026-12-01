@@ -124,6 +124,13 @@ export const MSG_HOLD = 'hold';
 export const MSG_SCORE = 'score';
 export const MSG_UNDO = 'undo';
 export const MSG_TINT = 'tint';
+/**
+ * Host only, once the game has started. `skip` ends the turn of whoever is up
+ * without scoring, when they are away or have been idle a while (Take turns).
+ * `end` finishes the game where it stands, paying no coins. No payload.
+ */
+export const MSG_SKIP = 'skip';
+export const MSG_END = 'end';
 
 export type SettingsIntent = Partial<LobbySettings>;
 export interface HoldIntent {

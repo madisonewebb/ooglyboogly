@@ -35,8 +35,10 @@ import {
   MSG_USE_POWER,
   MSG_EQUIP,
   MSG_GOAL,
+  MSG_END,
   MSG_NUDGE,
   MSG_NUDGED,
+  MSG_SKIP,
   type NudgedMessage,
   MSG_REACT,
   MSG_REACTION,
@@ -412,6 +414,145 @@ describe('table room', () => {
     });
   });
 
+  describe('skipping a stalled turn', () => {
+    const settle = () => new Promise((r) => setTimeout(r, 100));
+
+    it('is the host’s to give, and not before the game starts', async () => {
+      t = await startTestServer({}, { table: { nudgeAfterMs: 0 } });
+      const a = await join('Madi');
+      const b = await join('Mom');
+      expect(await a.expectError(MSG_SKIP)).toBe('NOT_STARTED');
+      await startGame(a, [b], { cardsPerPlayer: 1 });
+      await playTurn(a);
+      // Mom is up and idle, but Mom is not the host.
+      expect(await b.expectError(MSG_SKIP)).toBe('NOT_HOST');
+      const c = await join('Mema');
+      expect(await c.expectError(MSG_SKIP)).toBe('NOT_HOST');
+      await settle();
+      expect(a.game.pointer).toBe(1);
+    });
+
+    it('is refused while the player who is up is here and has not been idle long', async () => {
+      t = await startTestServer({}, { table: { nudgeAfterMs: 60_000 } });
+      const a = await join('Madi');
+      const b = await join('Mom');
+      await startGame(a, [b], { cardsPerPlayer: 1 });
+      await playTurn(a);
+      expect(await a.expectError(MSG_SKIP)).toBe('TOO_SOON');
+      expect(a.game.pointer).toBe(1);
+    });
+
+    it('is allowed once the player has been idle as long as a nudge waits', async () => {
+      t = await startTestServer({}, { table: { nudgeAfterMs: 250 } });
+      const a = await join('Madi');
+      const b = await join('Mom');
+      await startGame(a, [b], { cardsPerPlayer: 1 });
+      await playTurn(a);
+      expect(await a.expectError(MSG_SKIP)).toBe('TOO_SOON');
+      await new Promise((r) => setTimeout(r, 300));
+      expect(await a.act(MSG_SKIP)).toBe('move');
+      expect(a.moves.at(-1)).toEqual({ type: 'skip', player: 1 });
+      await until(() => b.moves.length === a.moves.length, 'the skip reaching Mom');
+      expect(b.game.pointer).toBe(0);
+    });
+
+    it('is allowed at once when the player who is up has left the table', async () => {
+      t = await startTestServer({}, { table: { nudgeAfterMs: 60_000 } });
+      const a = await join('Madi');
+      const b = await join('Mom');
+      await startGame(a, [b], { cardsPerPlayer: 1 });
+      await playTurn(a);
+      expect(await a.expectError(MSG_SKIP)).toBe('TOO_SOON');
+      await b.room.leave();
+      await until(() => a.lobby!.seats[1]!.connected === false, 'Mom to be away');
+      expect(await a.act(MSG_SKIP)).toBe('move');
+      // Mom's seat is still hers, and the turn is back with Madi.
+      expect(a.lobby!.seats).toHaveLength(2);
+      expect(a.game.pointer).toBe(0);
+    });
+
+    it('passes the turn on without scoring, and the seat gets another turn later', async () => {
+      t = await startTestServer({}, { table: { nudgeAfterMs: 0 } });
+      const a = await join('Madi');
+      const b = await join('Mom');
+      await startGame(a, [b], { cardsPerPlayer: 1 });
+      await playTurn(a);
+      expect(await b.act(MSG_ROLL)).toBe('move');
+      expect(await a.act(MSG_SKIP)).toBe('move');
+      await until(() => b.moves.length === a.moves.length, 'the skip reaching Mom');
+      expect(b.game.players[1]!.turn).toEqual({
+        dice: null,
+        held: [false, false, false, false, false],
+        rolls: 0,
+      });
+      expect(b.game.players[1]!.cards[0]!.boxes).toEqual({});
+      expect(b.game.pointer).toBe(0);
+      // Madi plays on, then Mom is up again with her boxes still open.
+      await playTurn(a);
+      expect(a.game.pointer).toBe(1);
+      expect(a.game.finished).toBe(false);
+    });
+
+    it('cannot be used by the host on their own turn', async () => {
+      t = await startTestServer({}, { table: { nudgeAfterMs: 0 } });
+      const a = await join('Madi');
+      const b = await join('Mom');
+      await startGame(a, [b], { cardsPerPlayer: 1 });
+      expect(await a.expectError(MSG_SKIP)).toBe('BAD_INTENT');
+      await settle();
+      expect(a.moves).toEqual([]);
+    });
+
+    it('is only for Take turns, and only while the game is on', async () => {
+      t = await startTestServer({}, { table: { nudgeAfterMs: 0 } });
+      const a = await join('Madi');
+      const b = await join('Mom');
+      await startGame(a, [b], { cardsPerPlayer: 1, playStyle: 'together' });
+      expect(await a.expectError(MSG_SKIP)).toBe('NOT_TAKE_TURNS');
+
+      const instance = 'inst-2';
+      const c = await join('Gran', instance);
+      await startGame(c, [], { cardsPerPlayer: 1 });
+      expect(await c.act(MSG_END)).toBe('move');
+      expect(await c.expectError(MSG_SKIP)).toBe('GAME_OVER');
+    });
+  });
+
+  describe('ending a game early', () => {
+    it('is the host’s to do, and not before the game starts', async () => {
+      t = await startTestServer();
+      const a = await join('Madi');
+      const b = await join('Mom');
+      expect(await a.expectError(MSG_END)).toBe('NOT_STARTED');
+      await startGame(a, [b], { cardsPerPlayer: 1 });
+      expect(await b.expectError(MSG_END)).toBe('NOT_HOST');
+      const c = await join('Mema');
+      expect(await c.expectError(MSG_END)).toBe('NOT_HOST');
+      expect(a.moves).toEqual([]);
+    });
+
+    it('finishes the game for everyone with the scores as they stand, at any point', async () => {
+      t = await startTestServer();
+      const a = await join('Madi');
+      const b = await join('Mom');
+      await startGame(a, [b], { cardsPerPlayer: 1 });
+      await playTurn(a);
+      expect(await b.act(MSG_ROLL)).toBe('move'); // Mom is mid-turn
+      const c = await join('Mema');
+      expect(await a.act(MSG_END)).toBe('move');
+      await until(() => b.game.finished && c.game.finished, 'the end for everyone');
+      expect(b.moves.at(-1)).toEqual({ type: 'end', player: 0 });
+      expect(b.game.abandoned).toBe(true);
+      expect(b.game.players[0]!.cards[0]!.boxes).toEqual(a.game.players[0]!.cards[0]!.boxes);
+      // Over means over, and it cannot be ended twice.
+      expect(await a.expectError(MSG_END)).toBe('GAME_OVER');
+      expect(await b.expectError(MSG_ROLL)).toBe('GAME_OVER');
+      // Someone arriving later sees the same result.
+      const late = await join('Gran');
+      expect(late.game.abandoned).toBe(true);
+    });
+  });
+
   it('seats late arrivals as spectators who cannot act', async () => {
     t = await startTestServer();
     const a = await join('Madi');
@@ -719,6 +860,28 @@ describe('coin payouts', () => {
     const late = await join('Gran');
     expect(late.snapshot!.payout!.balance).toBeNull();
     expect(late.snapshot!.payout!.seats).toEqual(a.payout!.seats);
+  });
+
+  it('pays nothing when the host ends the game early, and sends no coin messages', async () => {
+    const db = openDb();
+    await withDb(db);
+    const a = await join('Madi');
+    const b = await join('Mom');
+    await startGame(a, [b], { cardsPerPlayer: 1 });
+    await playTurn(a);
+    await playTurn(b);
+    const wallets = [a.wallets, b.wallets];
+    expect(await a.act(MSG_END)).toBe('move');
+    await until(() => b.game.finished, 'the end');
+    await new Promise((r) => setTimeout(r, 100));
+    expect(a.game.abandoned).toBe(true);
+    expect(payouts(db)).toEqual([]);
+    expect(playerRows(db)).toEqual([]);
+    expect(getBalance(db, 'u-Madi')).toBe(0);
+    expect(a.payout).toBeNull();
+    expect(b.payout).toBeNull();
+    expect([a.wallets, b.wallets]).toEqual(wallets);
+    expect((await join('Late')).snapshot!.payout).toBeUndefined();
   });
 
   it('sends no payout before the game is finished', async () => {
