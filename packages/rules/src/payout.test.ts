@@ -136,3 +136,18 @@ describe('scaled', () => {
     expect(scaled(10, 5)).toBe(17); // 16.67
   });
 });
+
+describe('computePayouts, a game the host ended early', () => {
+  it('pays nobody anything, however the scores stand', () => {
+    const ended = { ...twoPlayer(3), abandoned: true };
+    expect(computePayouts(ended)).toEqual([]);
+    // Not even a solo game, or a Yatzy.
+    expect(computePayouts({ ...finishedGame([[YATZY_CARD]]), abandoned: true })).toEqual([]);
+  });
+
+  it('is still refused before the game is over', () => {
+    expect(() => computePayouts({ ...newGame({ players: 2 }), abandoned: true })).toThrow(
+      'only paid once',
+    );
+  });
+});
