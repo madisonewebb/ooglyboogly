@@ -187,6 +187,7 @@ describe('table room', () => {
     expect(a.lobby!.hostId).toBe('u-Madi');
     expect(b.lobby!.seats.map((s) => s.user.name)).toEqual(['Madi', 'Mom']);
     expect(b.snapshot!.you.name).toBe('Mom');
+    expect(b.snapshot!.sha).toBe('abc1234'); // the build the test server runs; stale clients reload
   });
 
   it('keeps separate tables for separate Activity instances', async () => {

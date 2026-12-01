@@ -74,12 +74,25 @@ export function tableClient(base: string): Client {
   return new Client(base, { urlBuilder: (url) => url.href });
 }
 
-/** A client built for another version reloads once to pick up the new build. */
-function reloadIfStale(serverVersion: string) {
-  if (serverVersion === __APP_VERSION__) return;
+/**
+ * Whether a client built from `clientSha` should reload for a server running
+ * `serverSha`. A client built without a SHA ('dev': local dev, e2e) never
+ * reloads, and each server SHA is reloaded for at most once (`reloadedFor`).
+ */
+export function shouldReload(
+  clientSha: string,
+  serverSha: string,
+  reloadedFor: string | null,
+): boolean {
+  if (clientSha === 'dev' || clientSha === serverSha) return false;
+  return reloadedFor !== serverSha;
+}
+
+/** A client built from another commit than the server reloads once to pick up the new build. */
+function reloadIfStale(serverSha: string) {
   const key = `rollhouse:reloaded-for`;
-  if (store.get(key) === serverVersion) return;
-  store.set(key, serverVersion);
+  if (!shouldReload(__BUILD_SHA__, serverSha, store.get(key))) return;
+  store.set(key, serverSha);
   location.reload();
 }
 
@@ -120,7 +133,7 @@ export function useTable(auth: Auth): Table {
         roomRef.current = room;
         setConnection('open');
         room.onMessage(MSG_SNAPSHOT, (s: Snapshot) => {
-          reloadIfStale(s.version);
+          reloadIfStale(s.sha);
           setSnapshot(s);
           setLobby(s.lobby);
           setMoves(s.moves);

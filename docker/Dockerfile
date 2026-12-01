@@ -11,6 +11,10 @@ COPY packages/rules/package.json packages/rules/
 COPY e2e/package.json e2e/
 RUN pnpm install --frozen-lockfile
 COPY . .
+# Declared this late so a new SHA invalidates only the build, never the install layer.
+# The client bakes it in (vite.config.ts) and reloads when the server runs another build.
+ARG GIT_SHA=dev
+ENV GIT_SHA=${GIT_SHA}
 RUN pnpm --filter @rollhouse/web --filter @rollhouse/server build
 
 # The server is bundled into one file, so the runtime image needs no node_modules.
