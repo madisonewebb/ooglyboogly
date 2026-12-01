@@ -63,7 +63,7 @@ export function ItemPreview({ entry }: { entry: ShopEntry }) {
   if (entry.slot === null) {
     const pack = STICKER_PACKS.find((p) => p.id === entry.id);
     return (
-      <div className="preview preview-pack" aria-hidden="true">
+      <div className="item-preview preview-pack" aria-hidden="true">
         {pack?.stickers.map((id) => (
           <img key={id} src={STICKERS[id].art} alt="" width={64} height={64} />
         ))}
@@ -71,7 +71,7 @@ export function ItemPreview({ entry }: { entry: ShopEntry }) {
     );
   }
   return (
-    <div className="preview preview-glyph" data-slot={entry.slot} aria-hidden="true">
+    <div className="item-preview preview-glyph" data-slot={entry.slot} aria-hidden="true">
       <svg
         viewBox="0 0 64 64"
         width="64"

@@ -171,7 +171,7 @@ export function PowerCard({ power, wallet, send, confirming, setConfirming }: Po
       data-state={state.kind}
       data-kind="power"
     >
-      <div className="preview preview-glyph" aria-hidden="true">
+      <div className="item-preview preview-glyph" aria-hidden="true">
         <svg
           viewBox="0 0 64 64"
           width="64"
