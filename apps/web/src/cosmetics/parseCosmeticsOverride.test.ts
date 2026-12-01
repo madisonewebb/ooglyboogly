@@ -37,15 +37,10 @@ describe('parseCosmeticsOverride', () => {
     });
   });
 
-  it('accepts the avatar slots', () => {
+  it('ignores the retired avatar slots', () => {
     expect(
       parseCosmeticsOverride('?cosmetics=hat:crown,face:monocle,held:wand,aura:sparkles'),
-    ).toEqual({
-      hat: 'crown',
-      face: 'monocle',
-      held: 'wand',
-      aura: 'sparkles',
-    });
+    ).toEqual({});
   });
 
   it('skips malformed pairs and wrong-slot ids, then reads the next valid one', () => {
