@@ -72,9 +72,13 @@ expect() {
 
 run_script completed:success
 expect "passes when CI already succeeded" 0 'CI passed' 1
-grep -q -- "run list --repo octo/repo --workflow ci.yaml --event push --commit $sha" "$tmp/calls" &&
-  echo "ok   asks for the ci.yaml push run of this commit" ||
-  { echo "FAIL asks for the ci.yaml push run of this commit"; cat "$tmp/calls"; failures=$((failures + 1)); }
+if grep -q -- "run list --repo octo/repo --workflow ci.yaml --event push --commit $sha" "$tmp/calls"; then
+  echo "ok   asks for the ci.yaml push run of this commit"
+else
+  echo "FAIL asks for the ci.yaml push run of this commit; gh was called with:"
+  sed 's/^/       | /' "$tmp/calls"
+  failures=$((failures + 1))
+fi
 
 run_script queued: in_progress: in_progress: completed:success
 expect "waits while CI is queued and running, then passes" 0 'CI run 4242 is in_progress.*CI passed' 4
