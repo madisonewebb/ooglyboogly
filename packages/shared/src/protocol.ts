@@ -162,8 +162,10 @@ export interface Snapshot {
   /** Null until the host starts the game. */
   setup: GameSetup | null;
   moves: Move[];
-  /** Server version; a client built for another version reloads. */
+  /** Server version, shown to players. */
   version: string;
+  /** The build the server runs (git SHA); a client built from another one reloads. */
+  sha: string;
   /** The user this connection belongs to. */
   you: SessionUser;
   /** Once the game has finished and been paid: what everyone earned. */

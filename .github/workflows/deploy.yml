@@ -1,7 +1,8 @@
 name: Deploy
 
-# develop -> staging, main -> prod. CI builds the image, then commits the new
-# tag to home-lab; ArgoCD syncs it. Nothing here commits to this repo.
+# develop -> staging, main -> prod. Waits for CI to pass on the same commit,
+# builds the image, then commits the new tag to home-lab; ArgoCD syncs it.
+# Nothing here commits to this repo.
 
 on:
   push:
@@ -18,7 +19,27 @@ env:
   IMAGE: ghcr.io/madisonewebb/rollhouse
 
 jobs:
+  # This workflow starts on the push, in parallel with ci.yaml, and neither branch
+  # is protected. So wait for CI on this very commit and refuse to ship a red one.
+  gate:
+    runs-on: ubuntu-latest
+    # CI's own limit is 20 minutes; the script's waits add up to less than this.
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+
+      - name: Wait for CI on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/wait-for-ci.sh "$GITHUB_SHA"
+
   build:
+    needs: gate
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

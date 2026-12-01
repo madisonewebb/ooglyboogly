@@ -172,13 +172,26 @@ before versions existed (all `IF NOT EXISTS`), so a database from an older build
 
 On every push to `develop` or `main`, `.github/workflows/deploy.yml`:
 
-1. Builds `ghcr.io/madisonewebb/ooglyboogly:<sha>` (linux/amd64) with the registry build cache.
-2. Commits that tag to the private `home-lab` repo, in
+1. Waits for the CI workflow (`ci.yaml`) to finish on the same commit (the `gate` job) and stops
+   if it did not succeed.
+2. Builds `ghcr.io/madisonewebb/ooglyboogly:<sha>` (linux/amd64) with the registry build cache.
+3. Commits that tag to the private `home-lab` repo, in
    `argocd/applications/ooglyboogly-staging.yaml` or `ooglyboogly.yaml`
    (`spec.source.kustomize.images`). CI never commits to this repo.
-3. ArgoCD syncs the overlay from this repo (public, over HTTPS) with that image.
-4. Polls `/health` until it reports the new SHA (10-minute limit), then joins a game room over
+4. ArgoCD syncs the overlay from this repo (public, over HTTPS) with that image.
+5. Polls `/health` until it reports the new SHA (10-minute limit), then joins a game room over
    WebSocket.
+
+Deploy and CI both start on the push, and neither branch is protected, so the gate is what keeps a
+red commit from shipping. `scripts/wait-for-ci.sh` polls with `gh` for up to 5 minutes for the CI
+run to appear and up to 22 more for it to finish. It fails the deploy if CI failed, timed out or
+was cancelled; a newer push cancels the older commit's CI run, so a superseded commit is skipped.
+After a flaky CI run passes on re-run, re-run the failed Deploy job too. The script is tested
+against a stub `gh` (`scripts/wait-for-ci.test.sh`, run by `task test`).
+
+The client is built with the commit SHA and the server reports its own in every snapshot, so an
+open client reloads once when a deploy ships a different build, even when the package version did
+not change. A client built without `GIT_SHA` (local dev, e2e) never reloads.
 
 The pod is pinned to `k3s-control-plane`. Its SQLite volume (`local-path`, 1Gi) is annotated so
 ArgoCD never prunes or deletes it.

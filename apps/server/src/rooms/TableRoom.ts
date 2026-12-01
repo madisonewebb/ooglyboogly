@@ -93,6 +93,8 @@ import { verifySession } from '../session';
 export interface TableConfig {
   sessionSecret: string;
   version: string;
+  /** Git SHA of this build, sent in every snapshot so stale clients reload. */
+  sha: string;
   /** How long an empty table waits for someone to come back before it closes. */
   emptyTimeoutMs: number;
   /** Seconds a dropped connection may resume with its old session. */
@@ -630,6 +632,7 @@ export function createTableRoom(cfg: TableConfig) {
         setup: this.setup,
         moves: this.moves,
         version: cfg.version,
+        sha: cfg.sha,
         you: client.auth as SessionUser,
         ...(this.settled ? { payout: this.payoutFor(client) } : {}),
         wallet: this.walletFor((client.auth as SessionUser).id),
