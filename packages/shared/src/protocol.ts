@@ -282,7 +282,6 @@ export const STICKER_IDS = [
   'ooglyBoogly',
   'dontShitOnOnes',
   'steamingGarbage',
-  'stressed',
 ] as const;
 /** A sticker anyone may send, or one from a sticker pack the sender owns. */
 export type StickerId = (typeof STICKER_IDS)[number] | PackStickerId;

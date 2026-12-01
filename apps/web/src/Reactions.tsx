@@ -19,7 +19,6 @@ import heart from './art/stickers/heart_ghost.webp';
 import ooglyBoogly from './art/stickers/oogly_boogly_hex.webp';
 import sleeping from './art/stickers/sleeping_ghost.webp';
 import steamingGarbage from './art/stickers/steaming_garbage.webp';
-import stressed from './art/stickers/stressed_ghost.webp';
 import sunglasses from './art/stickers/sunglasses_ghost.webp';
 import broom from './art/stickers/packs/broom.svg';
 import cackle from './art/stickers/packs/cackle.svg';
@@ -49,7 +48,6 @@ export const STICKERS: Record<StickerId, { art: string; label: string }> = {
   ooglyBoogly: { art: ooglyBoogly, label: 'Oogly boogly!' },
   dontShitOnOnes: { art: dontShitOnOnes, label: "Don't shit on ones" },
   steamingGarbage: { art: steamingGarbage, label: 'Steaming garbage' },
-  stressed: { art: stressed, label: 'Stressed' },
   // From the sticker packs in the shop. Placeholders until the Nano Banana art lands.
   cackle: { art: cackle, label: 'Cackle' },
   mischief: { art: mischief, label: 'Mischief' },
