@@ -12,6 +12,7 @@ import {
   MAX_PLAYERS,
   MIN_CARDS,
   type Move,
+  replay,
   ROLLS_PER_TURN,
   tryMove,
 } from '@rollhouse/rules';
@@ -67,8 +68,13 @@ import {
   type WalletMessage,
 } from '@rollhouse/shared';
 import {
+  appendMove,
   buyItem,
   buyPower,
+  deleteGame,
+  loadGame,
+  purgeGames,
+  saveGame,
   spendPower,
   equipItem,
   getBalance,
@@ -78,6 +84,7 @@ import {
   type PayoutRow,
   payOut,
   pinGoal,
+  type SavedGame,
   type ShopResult,
 } from '../db';
 import { rollDice } from '../dice';
@@ -104,6 +111,11 @@ export interface TableConfig {
 
 export const EMPTY_TIMEOUT_MS = 15 * 60 * 1000;
 export const RECONNECT_SECONDS = 30;
+/**
+ * How long a started game waits, after its last move, to be picked up again after a restart
+ * (or after its table closed empty). Long, because "Everyone at once" games may span days.
+ */
+export const RESUME_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** A user at the table: a seat, or a spectator. One user may have several devices connected. */
 interface Member {
@@ -202,12 +214,18 @@ export function createTableRoom(cfg: TableConfig) {
     private lastNudgeBy = new Map<string, number>();
     private lastNudgeTo = new Map<string, number>();
     private nudges = 0;
+    /** The Discord instance this table is for: the key of its saved game. */
+    private instanceId = '';
+    /** False after a failed save, so the next one rewrites the whole game, not just one move. */
+    private saved = true;
 
     override onCreate(options: Partial<JoinOptions>) {
       const id = options?.instanceId;
       if (typeof id !== 'string' || id.length === 0 || id.length > 128) {
         throw new ServerError(400, 'missing instanceId');
       }
+      this.instanceId = id;
+      this.restore();
       this.armEmptyTimer();
     }
 
@@ -322,6 +340,7 @@ export function createTableRoom(cfg: TableConfig) {
         this.idleSince.clear();
         const started = Date.now();
         for (const p of activePlayers(this.game)) this.idleSince.set(p, started);
+        this.save(false);
         for (const c of this.clients) this.sendSnapshot(c);
       },
 
@@ -686,11 +705,123 @@ export function createTableRoom(cfg: TableConfig) {
       this.idleSince.set(move.player, moved);
       for (const p of activePlayers(this.game))
         if (!before.includes(p)) this.idleSince.set(p, moved);
+      this.save(true);
       const message: MoveMessage = { index: this.moves.length - 1, move };
       // Which recorded tumble to play. Drawn after the dice, and only for looks.
       if (move.type === 'roll') message.tumble = randomInt(0, 2 ** 30);
       this.broadcast(MSG_MOVE, message);
-      if (this.game.finished) this.settlePayout();
+      if (this.game.finished) {
+        this.settlePayout();
+        this.forget();
+      }
+    }
+
+    /**
+     * Saves the started game so a restart does not lose it: the whole game when it starts (or
+     * after a failed save), then one row per move. Like `settlePayout`, the database may fail
+     * and play carries on: the failure is logged and the next save tries a full rewrite. Games
+     * where every seat is a guest are not saved: guests get a new id each login, so nobody
+     * could ever take those seats back.
+     */
+    private save(justTheLastMove: boolean) {
+      if (!cfg.db || !this.setup || this.seats.every((s) => isGuestId(s.user.id))) return;
+      try {
+        const last = this.moves.length - 1;
+        if (justTheLastMove && this.saved) {
+          appendMove(cfg.db, this.instanceId, last, this.moves[last]!);
+        } else {
+          saveGame(cfg.db, {
+            instanceId: this.instanceId,
+            gameId: this.gameId,
+            setup: this.setup,
+            seats: this.seats,
+            hostId: this.hostId,
+            moves: this.moves,
+          });
+        }
+        this.saved = true;
+      } catch (err) {
+        this.saved = false;
+        console.error(`could not save game ${this.gameId}`, err);
+      }
+    }
+
+    /** Drops the saved game: it has finished, or it could not be restored. */
+    private forget() {
+      if (!cfg.db) return;
+      try {
+        deleteGame(cfg.db, this.instanceId);
+      } catch (err) {
+        console.error(`could not delete the saved game of ${this.instanceId}`, err);
+      }
+    }
+
+    /**
+     * Brings back this instance's unfinished game after a restart. Games not played for
+     * `RESUME_WINDOW_MS` are purged first. Anything wrong with what was saved is logged and
+     * discarded, and the table starts as a fresh lobby.
+     */
+    private restore() {
+      if (!cfg.db) return;
+      try {
+        purgeGames(cfg.db, new Date(Date.now() - RESUME_WINDOW_MS));
+      } catch (err) {
+        console.error('could not purge old saved games', err);
+      }
+      try {
+        const saved = loadGame(cfg.db, this.instanceId);
+        if (saved && !this.adopt(saved)) this.forget();
+      } catch (err) {
+        console.error(`could not restore the saved game of ${this.instanceId}`, err);
+        this.forget();
+      }
+    }
+
+    /**
+     * Takes a saved game as this table's own, checking it first: the rules engine must accept
+     * the setup and replay every move. Throws on anything malformed. Returns false for a game
+     * that had already finished, which is not brought back. Seats come back with no one in
+     * them; their players reclaim them by user id when they rejoin, as after a dropped
+     * connection. The idle clocks (for nudges) start from now, not from the last move.
+     * A game that was ended early counts as finished too, so it is not brought back either.
+     */
+    private adopt(saved: SavedGame): boolean {
+      const setup = saved.setup as GameSetup;
+      const rows: unknown[] = Array.isArray(saved.seats) ? saved.seats : [];
+      const seats: Member[] = rows.map((row) => {
+        const r = isObject(row) ? row : {};
+        const { id, name, avatar, tint } = r;
+        if (typeof id !== 'string' || typeof name !== 'string' || !isTint(tint)) {
+          throw new Error('a saved seat is malformed');
+        }
+        const user: SessionUser = { id, name, avatar: typeof avatar === 'string' ? avatar : null };
+        return { user, sessions: new Set(), tint, equipped: this.loadEquipped(id) };
+      });
+      const game = replay(setup, saved.moves as Move[]);
+      if (
+        seats.length !== setup.players ||
+        new Set(seats.map((s) => s.user.id)).size !== seats.length ||
+        !seats.some((s) => s.user.id === saved.hostId)
+      ) {
+        throw new Error('the saved seats do not fit the game');
+      }
+      if (game.finished) return false;
+      this.setup = setup;
+      this.game = game;
+      this.moves = saved.moves as Move[];
+      this.gameId = saved.gameId;
+      this.hostId = saved.hostId;
+      this.seats = seats;
+      this.idleSince.clear();
+      const now = Date.now();
+      for (const p of activePlayers(game)) this.idleSince.set(p, now);
+      this.settings = {
+        cardsPerPlayer: setup.cardsPerPlayer,
+        playStyle: setup.playStyle,
+        multipliers: setup.multipliers,
+        turnOrder: setup.turnOrder.every((seat, i) => seat === i) ? 'fixed' : 'random',
+      };
+      return true;
     }
 
     /**
