@@ -18,6 +18,8 @@ import {
 import { type Lobby, MSG_HOLD, MSG_ROLL, MSG_SCORE } from '@rollhouse/shared';
 import { BrandBar } from '../Brand';
 import { Avatar } from '../Avatar';
+import { EndGame } from '../EndGame';
+import { canEndGame } from '../hostView';
 import { NudgeBar } from '../Nudge';
 import { ReactionFloats, ReactionPicker } from '../Reactions';
 import { YatzyStage } from '../celebrations/yatzy/YatzyStage';
@@ -546,6 +548,7 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
               />
               <p className="hint quiet">{hint || ' '}</p>
             </div>
+            {canEndGame(game, lobby, seat) && <EndGame send={table.send} />}
             <ReactionFloats reactions={table.reactions} lobby={lobby} />
           </section>
 

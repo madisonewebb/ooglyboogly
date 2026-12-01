@@ -124,6 +124,17 @@ export const MSG_HOLD = 'hold';
 export const MSG_SCORE = 'score';
 export const MSG_UNDO = 'undo';
 export const MSG_TINT = 'tint';
+/**
+ * Host only, once the game has started. `skip` ends the turn of whoever is up
+ * without scoring, when they are away or have been idle a while (Take turns).
+ * `end` finishes the game where it stands, paying no coins.
+ */
+export const MSG_SKIP = 'skip';
+export const MSG_END = 'end';
+/** Optional with `skip`: the seat the host means. If the turn has moved on, nothing is skipped. */
+export interface SkipIntent {
+  player: number;
+}
 
 export type SettingsIntent = Partial<LobbySettings>;
 export interface HoldIntent {

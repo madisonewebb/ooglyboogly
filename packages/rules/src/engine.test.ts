@@ -437,3 +437,129 @@ describe('turns after a super power', () => {
     expect(g.pointer).toBe(0);
   });
 });
+
+describe('skip', () => {
+  const skip = (player: number): Move => ({ type: 'skip', player });
+  const game = () => newGame({ players: 3, turnOrder: [2, 0, 1] });
+
+  it('ends the turn of the seat that is up without scoring, and passes it on', () => {
+    const before = play(game(), roll(2, '12345'), hold(2, 0));
+    const g = applyMove(before, skip(2));
+    expect(g.pointer).toBe(1);
+    expect(activePlayers(g)).toEqual([0]);
+    // The skipped seat's dice are gone and nothing was written.
+    expect(g.players[2]!.turn).toEqual({
+      dice: null,
+      held: [false, false, false, false, false],
+      rolls: 0,
+    });
+    expect(g.players[2]!.cards).toEqual(before.players[2]!.cards);
+    expect(g.finished).toBe(false);
+  });
+
+  it('works before the seat has rolled at all', () => {
+    const g = applyMove(game(), skip(2));
+    expect(activePlayers(g)).toEqual([0]);
+    expect(g.players[2]!.turn.rolls).toBe(0);
+  });
+
+  it('gives the skipped seat another turn later, when the order comes round', () => {
+    let g = play(game(), skip(2), roll(0, '12345'), score(0, 'chance'));
+    g = play(g, roll(1, '12345'), score(1, 'chance'));
+    expect(activePlayers(g)).toEqual([2]);
+    g = play(g, roll(2, '12345'), score(2, 'chance'));
+    expect(g.players[2]!.cards[0]!.boxes).toEqual({ chance: 15 });
+  });
+
+  it('closes everyone’s undo window, like a roll does', () => {
+    const scored = play(game(), roll(2, '12345'), score(2, 'chance'));
+    const g = applyMove(scored, skip(0));
+    expectError(g, undo(2), 'NOTHING_TO_UNDO');
+    expect(g.players.every((p) => p.lastScore === null)).toBe(true);
+  });
+
+  it('only works for the seat whose turn it is', () => {
+    expectError(game(), skip(0), 'NOT_YOUR_TURN');
+    expectError(game(), skip(1), 'NOT_YOUR_TURN');
+  });
+
+  it('needs a real seat, and a game that is not over', () => {
+    expectError(game(), skip(3), 'BAD_PLAYER');
+    expectError(game(), skip(-1), 'BAD_PLAYER');
+    const over = applyMove(game(), { type: 'end', player: 0 });
+    expectError(over, skip(2), 'GAME_OVER');
+  });
+
+  it('is for Take turns only', () => {
+    expectError(newGame({ players: 2, playStyle: 'together' }), skip(0), 'NOT_TAKE_TURNS');
+  });
+
+  it('passes over a seat whose cards are full, and stays put when nobody else is left', () => {
+    const full = Object.fromEntries(BOXES.map((b) => [b, 1]));
+    let g = withCard(newGame({ players: 3 }), 1, 0, card(full));
+    expect(applyMove(g, skip(0)).pointer).toBe(2);
+    // Only seat 0 has boxes left: skipping hands the turn straight back to them.
+    g = withCard(g, 2, 0, card(full));
+    const again = applyMove(g, skip(0));
+    expect(again.pointer).toBe(0);
+    expect(again.players[0]!.turn.rolls).toBe(0);
+  });
+
+  it('is a move like any other: it replays', () => {
+    const s = setup({ players: 3, turnOrder: [2, 0, 1] });
+    const moves: Move[] = [roll(2, '12345'), skip(2), roll(0, '66666'), skip(0), skip(1)];
+    const live = moves.reduce(applyMove, createGame(s));
+    expect(replay(s, moves)).toEqual(live);
+    expect(live.pointer).toBe(0);
+  });
+
+  it('never mutates the state it is given', () => {
+    const g = play(game(), roll(2, '12345'));
+    const snapshot = JSON.parse(JSON.stringify(g)) as GameState;
+    applyMove(g, skip(2));
+    expect(g).toEqual(snapshot);
+  });
+});
+
+describe('end', () => {
+  const end = (player: number): Move => ({ type: 'end', player });
+
+  it('finishes the game where it stands, flagged as abandoned', () => {
+    const before = play(newGame({ players: 2 }), roll(0, '12345'), score(0, 'chance'));
+    const g = applyMove(before, end(1));
+    expect(g.finished).toBe(true);
+    expect(g.abandoned).toBe(true);
+    expect(activePlayers(g)).toEqual([]);
+    // Scores stay exactly as they were.
+    expect(g.players.map((p) => p.cards)).toEqual(before.players.map((p) => p.cards));
+  });
+
+  it('works in either play style, and on a game nobody has rolled in', () => {
+    expect(applyMove(newGame({ players: 2, playStyle: 'together' }), end(0)).abandoned).toBe(true);
+    expect(applyMove(newGame(), end(0)).abandoned).toBe(true);
+  });
+
+  it('is only legal for a real seat in a live game', () => {
+    expectError(newGame({ players: 2 }), end(2), 'BAD_PLAYER');
+    const over = applyMove(newGame(), end(0));
+    expectError(over, end(0), 'GAME_OVER');
+    expectError(over, roll(0, '12345'), 'GAME_OVER');
+    expectError(over, undo(0), 'GAME_OVER');
+  });
+
+  it('leaves a game that is played out marked as not abandoned', () => {
+    let g = newGame();
+    expect(g.abandoned).toBe(false);
+    for (const box of BOXES) g = play(g, roll(0, '12346'), score(0, box));
+    expect(g.finished).toBe(true);
+    expect(g.abandoned).toBe(false);
+  });
+
+  it('is a move like any other: it replays', () => {
+    const s = setup({ players: 2 });
+    const moves: Move[] = [roll(0, '12345'), score(0, 'chance'), end(0)];
+    const live = moves.reduce(applyMove, createGame(s));
+    expect(replay(s, moves)).toEqual(live);
+    expect(live.abandoned).toBe(true);
+  });
+});

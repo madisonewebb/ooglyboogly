@@ -37,9 +37,14 @@ export const scaled = (base: number, cards: number): number =>
 
 const scoredYatzy = (card: Card): boolean => card.boxes.yatzy === YATZY || card.yatzyBonuses > 0;
 
-/** What every seat earns from a finished game, in seat order. */
+/**
+ * What every seat earns from a finished game, in seat order. A game the host
+ * ended early earns nothing for anyone: otherwise ending early would be a way
+ * to collect coins without playing the game out.
+ */
 export function computePayouts(state: GameState): SeatPayout[] {
   if (!state.finished) throw new Error('payouts are only paid once the game is finished');
+  if (state.abandoned) return [];
   const { players, cardsPerPlayer } = state.setup;
 
   if (players === 1) {

@@ -1,0 +1,43 @@
+/* The host's quiet controls: End game at the foot of the tray. */
+.end-game-link {
+  align-self: center;
+  min-height: 2.25rem;
+  padding: 0 0.9rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--quiet);
+  font-size: 1.0625rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.end-game-link:hover:not(:disabled) {
+  border-color: var(--rule);
+  color: var(--text);
+}
+
+.end-game {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  align-self: center;
+  max-width: 34rem;
+  padding: 0.6rem 0.9rem;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--pad);
+  text-align: center;
+}
+
+.end-game p {
+  margin: 0;
+  font-weight: 700;
+}
+
+.end-game-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}

@@ -41,6 +41,8 @@ import {
   MSG_SNAPSHOT,
   MSG_START,
   MSG_UNDO,
+  MSG_SKIP,
+  MSG_END,
   MSG_BUY,
   MSG_BUY_POWER,
   MSG_USE_POWER,
@@ -453,6 +455,36 @@ export function createTableRoom(cfg: TableConfig) {
         if (seat === null) return;
         this.apply(client, { type: 'undo', player: seat });
       },
+
+      // The host gives up a stalled player's turn: they are away, or have been idle as long as a nudge waits.
+      [MSG_SKIP]: (client: Client, intent?: unknown) => {
+        const seat = this.hostSeat(client);
+        if (seat === null) return;
+        const game = this.game!;
+        const target = game.setup.turnOrder[game.pointer]!;
+        const move: Move = { type: 'skip', player: target };
+        // The rules say whether skipping is possible at all (Take turns, game not over).
+        const legal = tryMove(game, move);
+        if (!legal.ok) return this.sendError(client, legal.error.code, legal.error.message);
+        // The host meant one seat; if the turn has moved on since, the next player is not skipped instead.
+        if (isObject(intent) && intent['player'] !== undefined && intent['player'] !== target) {
+          return this.sendError(client, 'NOT_YOUR_TURN', 'that turn has already moved on');
+        }
+        if (target === seat) return this.sendError(client, 'BAD_INTENT', 'that is your own turn');
+        const now = Date.now();
+        const away = this.seats[target]!.sessions.size === 0;
+        const idle =
+          now - (this.idleSince.get(target) ?? now) >= (cfg.nudgeAfterMs ?? NUDGE_AFTER_MS);
+        if (!away && !idle) return this.sendError(client, 'TOO_SOON', 'give them a little longer');
+        this.apply(client, move);
+      },
+
+      // The host ends the game where it stands. It pays no coins (the rules return no payout).
+      [MSG_END]: (client: Client) => {
+        const seat = this.hostSeat(client);
+        if (seat === null) return;
+        this.apply(client, { type: 'end', player: seat });
+      },
     };
 
     /* ---------- helpers ---------- */
@@ -629,6 +661,20 @@ export function createTableRoom(cfg: TableConfig) {
       return seat;
     }
 
+    /** The host's seat in a started game, or null after telling the sender why not. */
+    private hostSeat(client: Client): number | null {
+      if (!this.game) {
+        this.sendError(client, 'NOT_STARTED', 'the game has not started');
+        return null;
+      }
+      const userId = (client.auth as SessionUser).id;
+      if (userId !== this.hostId) {
+        this.sendError(client, 'NOT_HOST', 'only the host can do that');
+        return null;
+      }
+      return this.seats.findIndex((s) => s.user.id === userId);
+    }
+
     private apply(client: Client, move: Move) {
       const result = tryMove(this.game!, move);
       if (!result.ok) return this.sendError(client, result.error.code, result.error.message);
@@ -651,7 +697,8 @@ export function createTableRoom(cfg: TableConfig) {
      * Pays the finished game's coins. The server alone does this, from its own
      * copy of the game: no client message can start or change a payout. It
      * runs once, and if recording fails the game still ends normally with no
-     * coins rather than taking the table down with it.
+     * coins rather than taking the table down with it. A game the host ended
+     * early has no payout rows, so nothing is recorded or sent for it.
      */
     private settlePayout() {
       if (this.paid || !cfg.db) return;
