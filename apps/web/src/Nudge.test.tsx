@@ -36,3 +36,36 @@ describe('the nudge bar', () => {
     expect(html).not.toContain('nudged');
   });
 });
+
+describe('the host’s skip button', () => {
+  // Madi hosts and sits at seat 0; it is Mom's turn (seat 1).
+  const momUp = createGame({ ...game.setup, turnOrder: [1, 0] });
+  const lobbyOf = (hostId: string, momHere: boolean) =>
+    ({
+      seats: [
+        { user: user('a', 'Madi'), connected: true },
+        { user: user('b', 'Mom'), connected: momHere },
+      ],
+      hostId,
+      spectators: [],
+    }) as unknown as Lobby;
+  const renderAs = (seat: number | null, l: Lobby) =>
+    renderToString(
+      <PrefsProvider>
+        <NudgeBar game={momUp} lobby={l} seat={seat} table={{ nudges: [], send: () => {} }} />
+      </PrefsProvider>,
+    );
+
+  it('shows at once to the host when the player who is up is away', () => {
+    expect(renderAs(0, lobbyOf('a', false))).toContain('Skip Mom&#x27;s turn');
+  });
+
+  it('waits for the delay when the player who is up is here', () => {
+    expect(renderAs(0, lobbyOf('a', true))).not.toContain('Skip');
+  });
+
+  it('is never shown to anyone but the host', () => {
+    expect(renderAs(0, lobbyOf('b', false))).not.toContain('Skip');
+    expect(renderAs(null, lobbyOf('a', false))).not.toContain('Skip');
+  });
+});

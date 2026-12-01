@@ -5,10 +5,21 @@
  * while on this screen first, so it is not there from the first second.
  * The nudged player hears a soft chime and sees a short note; everyone else
  * sees a passing line.
+ *
+ * The host gets one more button beside it: skip the turn of the player who is
+ * up, once they are away or have been idle that long (Take turns).
  */
 import { useEffect, useRef, useState } from 'react';
 import type { GameState } from '@rollhouse/rules';
-import { type Lobby, MSG_NUDGE, NUDGE_AFTER_MS, NUDGE_COOLDOWN_MS } from '@rollhouse/shared';
+import {
+  type Lobby,
+  MSG_NUDGE,
+  MSG_SKIP,
+  NUDGE_AFTER_MS,
+  NUDGE_COOLDOWN_MS,
+  type SkipIntent,
+} from '@rollhouse/shared';
+import { skipLabel, skipTarget } from './hostView';
 import { idleKey, joinNames, nudgeLine, nudgeTargets } from './nudgeView';
 import { playNudge } from './sound';
 import { usePrefs } from './theme/prefs';
@@ -49,6 +60,15 @@ export function NudgeBar({ game, lobby, seat, table }: Props) {
   }, [sentAt]);
   const cooling = sentAt > 0 && now - sentAt < NUDGE_COOLDOWN_MS;
 
+  // The host's skip. One tap per turn: the button rests for a moment after it is sent.
+  const skipSeat = skipTarget(game, lobby, seat, ready && hasTargets);
+  const [skipped, setSkipped] = useState<string | null>(null);
+  useEffect(() => {
+    if (skipped === null) return;
+    const id = setTimeout(() => setSkipped(null), 2000);
+    return () => clearTimeout(id);
+  }, [skipped]);
+
   // The newest nudge shows for a few seconds. Those aimed at you chime and wiggle.
   const newest = table.nudges.at(-1);
   const [shown, setShown] = useState<typeof newest>(undefined);
@@ -81,6 +101,19 @@ export function NudgeBar({ game, lobby, seat, table }: Props) {
           }}
         >
           {cooling ? 'Nudged' : `Nudge ${joinNames(names)}`}
+        </button>
+      )}
+      {skipSeat !== null && (
+        <button
+          type="button"
+          className="nudge-button"
+          disabled={skipped === key}
+          onClick={() => {
+            table.send(MSG_SKIP, { player: skipSeat } satisfies SkipIntent);
+            setSkipped(key);
+          }}
+        >
+          {skipLabel(lobby.seats[skipSeat]?.user.name ?? `Seat ${skipSeat + 1}`)}
         </button>
       )}
       <p className={`nudge-note${toYou ? ' to-you' : ''}`} role="status" aria-live="polite">

@@ -6,6 +6,7 @@ import { Avatar } from '../Avatar';
 import { Sparkles } from '../Sparkles';
 import { tintOf, tintVars } from '../tint';
 import { CauldronCoinIcon, CrownIcon } from '../icons';
+import { ENDED_EARLY, resultsHeadline } from '../hostView';
 import { balanceText, type CoinLine, coinLineFor } from '../payoutView';
 import { playCelebrate } from '../sound';
 import { SPRING } from '../theme/motion';
@@ -102,9 +103,14 @@ export function Results({ game, lobby, cdnBase, payout }: Props) {
           animate={{ opacity: 1, scale: 1, rotate: 0 }}
           transition={SPRING.pop}
         >
-          {names.length === 1 ? `${names[0]} wins!` : `A tie: ${names.join(' and ')}!`}
+          {resultsHeadline(names, game.abandoned)}
         </motion.h1>
       </div>
+      {game.abandoned && (
+        <p className="early-note" role="status" data-testid="ended-early">
+          {ENDED_EARLY}
+        </p>
+      )}
       <ol className="standings">
         {rows.map(({ seat, totals, bonus }, rank) => {
           const top = totals.total === best;

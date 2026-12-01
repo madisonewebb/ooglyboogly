@@ -33,3 +33,10 @@
   font-weight: 700;
   color: var(--text);
 }
+
+/* Results of a game the host ended early: said plainly, under the banner. */
+.early-note {
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+}

@@ -82,6 +82,21 @@ describe('Results', () => {
     expect(html).not.toContain('You now have');
   });
 
+  it('says so, and promises no coins, when the host ended the game early', () => {
+    const html = renderToString(
+      <PrefsProvider>
+        <Results game={{ ...finished(), abandoned: true }} lobby={lobby} cdnBase="" payout={null} />
+      </PrefsProvider>,
+    );
+    expect(html).toContain('Game ended early. No coins this time.');
+    expect(html).toContain('Ada was ahead!');
+    expect(html).not.toContain('Ada wins!');
+    expect(html).toContain('Bea');
+    expect(html).not.toContain('coin-line');
+    // A game played out says nothing of the kind.
+    expect(render(null)).not.toContain('ended early');
+  });
+
   it('shows a coin line only for players who were paid', () => {
     const html = render({ seats: [payout.seats[0]!], balance: 6 });
     expect(html.match(/data-testid="coin-line"/g)).toHaveLength(1);
