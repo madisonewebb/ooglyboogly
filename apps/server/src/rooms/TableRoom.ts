@@ -457,7 +457,7 @@ export function createTableRoom(cfg: TableConfig) {
       },
 
       // The host gives up a stalled player's turn: they are away, or have been idle as long as a nudge waits.
-      [MSG_SKIP]: (client: Client) => {
+      [MSG_SKIP]: (client: Client, intent?: unknown) => {
         const seat = this.hostSeat(client);
         if (seat === null) return;
         const game = this.game!;
@@ -466,6 +466,10 @@ export function createTableRoom(cfg: TableConfig) {
         // The rules say whether skipping is possible at all (Take turns, game not over).
         const legal = tryMove(game, move);
         if (!legal.ok) return this.sendError(client, legal.error.code, legal.error.message);
+        // The host meant one seat; if the turn has moved on since, the next player is not skipped instead.
+        if (isObject(intent) && intent['player'] !== undefined && intent['player'] !== target) {
+          return this.sendError(client, 'NOT_YOUR_TURN', 'that turn has already moved on');
+        }
         if (target === seat) return this.sendError(client, 'BAD_INTENT', 'that is your own turn');
         const now = Date.now();
         const away = this.seats[target]!.sessions.size === 0;

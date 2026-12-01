@@ -493,6 +493,19 @@ describe('table room', () => {
       expect(a.game.finished).toBe(false);
     });
 
+    it('skips the seat the host meant, and nobody else if the turn has moved on', async () => {
+      t = await startTestServer({}, { table: { nudgeAfterMs: 0 } });
+      const a = await join('Madi');
+      const b = await join('Mom');
+      await startGame(a, [b], { cardsPerPlayer: 1 });
+      await playTurn(a);
+      // Madi meant Madi's own turn, which is already over: Mom is up now.
+      expect(await a.expectError(MSG_SKIP, { player: 0 })).toBe('NOT_YOUR_TURN');
+      expect(a.game.pointer).toBe(1);
+      expect(await a.act(MSG_SKIP, { player: 1 })).toBe('move');
+      expect(a.game.pointer).toBe(0);
+    });
+
     it('cannot be used by the host on their own turn', async () => {
       t = await startTestServer({}, { table: { nudgeAfterMs: 0 } });
       const a = await join('Madi');
