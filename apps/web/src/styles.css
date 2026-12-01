@@ -1103,6 +1103,17 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   aspect-ratio: var(--stage-aspect, 1.4);
 }
 
+/*
+ * Portrait phones: the tray lies on its side (DiceTray turns the camera on the same breakpoint),
+ * so the stage is taller than it is wide. Cap it by the window, so Roll stays on screen.
+ */
+@media (max-width: 30rem) {
+  .dice-stage {
+    width: min(100%, max(14rem, calc((100dvh - 22rem) * var(--stage-aspect))));
+    margin-inline: auto;
+  }
+}
+
 .dice-stage .scene {
   position: absolute;
   inset: 0;
