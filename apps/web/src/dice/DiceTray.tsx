@@ -6,7 +6,8 @@ import { usePrefs } from '../theme/prefs';
 import { playCelebrate, playHop, playImpact, playRattle, playSettle } from '../sound';
 import { Sparkles } from '../Sparkles';
 import type { SceneProps, SlotRect } from './DiceScene';
-import { STAGE_ASPECT } from './framing';
+import { useMatches } from '../useMatches';
+import { STAGE_ASPECT, TALL_STAGE_ASPECT } from './framing';
 import { loadTumbles, tumblesNow } from './loadTumbles';
 import { holdOrder, shelfSeats } from './holdOrder';
 import type { Quat } from './quat';
@@ -24,6 +25,9 @@ import { CUP, PATHS_PER_COUNT } from './tumbleFormat';
 import { hasWebGL } from './webgl';
 
 const DiceScene = lazy(() => import('./DiceScene'));
+
+/** Portrait phones: narrow enough that a row of five dice is small. Matches the phone rules in styles.css. */
+const TALL_STAGE_QUERY = '(max-width: 30rem)';
 
 /** A roll to animate: one per roll move, from the live message stream. */
 export interface RollEvent {
@@ -94,6 +98,8 @@ export function DiceTray({
 }: Props) {
   const { prefs, theme, reducedMotion } = usePrefs();
   const three = hasWebGL();
+  // A portrait phone is narrow and tall: lay the tray on its side, so the dice stack and grow.
+  const tall = useMatches(TALL_STAGE_QUERY);
   const [plan, setPlan] = useState<RollPlan | null>(null);
   const [hops, setHops] = useState<HopPlan[]>([]);
   const [slots, setSlots] = useState<{ tray: SlotRect[]; shelf: SlotRect[] } | null>(null);
@@ -287,6 +293,7 @@ export function DiceTray({
     rests: restsNow,
     look: { ...lookOf(equipped), reduced: reducedMotion },
     onSlots: setSlots,
+    tall,
   };
   // Flat layout without WebGL, and while the 3D scene loads.
   const flat = !three || !slots;
@@ -298,7 +305,10 @@ export function DiceTray({
       className={`dice-stage${flat ? ' flat' : ''}${loading ? ' loading' : ''}`}
       data-testid="dice-tray"
       onClick={skip}
-      style={{ ['--hue' as string]: hue, ['--stage-aspect' as string]: STAGE_ASPECT }}
+      style={{
+        ['--hue' as string]: hue,
+        ['--stage-aspect' as string]: tall ? TALL_STAGE_ASPECT : STAGE_ASPECT,
+      }}
     >
       {three && (
         <div className="scene">
