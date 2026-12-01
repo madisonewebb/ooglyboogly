@@ -119,6 +119,41 @@ The shop talks to the table room with `buy`, `equip` and `goal` messages and hea
 `wallet` message. Purchases are recorded in the `inventory` table, what is worn in `equipped` and
 the goal in `goals` (`apps/server/src/db.ts`). The screens are in `apps/web/src/shop/`.
 
+## Saved games
+
+A started game is saved as it is played, so a deploy, a pod restart or a node reboot no longer
+drops everyone into an empty lobby (and does not cost them the payout, which is only paid when
+a game finishes). The server writes the game's setup, its seats and host, and then every
+accepted move to the `games` and `game_moves` tables (`apps/server/src/db.ts`), keyed by the
+Discord `instanceId`. Nothing is saved before the host starts, and spectators are not saved.
+
+- **Resuming**: the first player to open the table after a restart brings the game back, with
+  the same `gameId`, so a payout still lands once. Every seat shows as away until its player
+  returns; players reclaim their seat by Discord user id, and anyone else who arrives is a
+  spectator, exactly as after a dropped connection.
+- **Resume window**: a game not played for 7 days (`RESUME_WINDOW_MS`, in
+  `apps/server/src/rooms/TableRoom.ts`) is not resumed and is deleted. This also applies when a
+  table closed because it sat empty for 15 minutes: coming back within the window resumes it.
+- **Finished games**, including one the host ended early, are deleted, not resumed: after a
+  restart you see a fresh lobby. A saved game that cannot be replayed (damaged rows, a move the
+  rules refuse) is logged, deleted and replaced by a fresh lobby.
+- A resumed game restarts its idle clocks, so nudges and skips count from the restart, not from
+  the last move.
+- **Guests** (a new random id on every login, local dev and e2e only) cannot reclaim a seat after
+  a restart, so a game with only guests in it is not saved at all.
+- A database failure never interrupts play: it is logged, and the next move saves the whole game
+  again.
+
+### Database versions
+
+The schema is an ordered list of migrations in `apps/server/src/db.ts`. `PRAGMA user_version`
+holds how many have run; on start the server runs the rest, each in its own transaction that also
+raises the version, so a failing step changes nothing. Add new tables or columns as a new
+migration at the end; never edit one that has shipped. The first migration is the schema from
+before versions existed (all `IF NOT EXISTS`), so a database from an older build, with
+`user_version` 0, adopts it with its data untouched. A database that is ahead of the code
+(after rolling back a deploy) is left alone.
+
 ## Branches and releases
 
 - Feature branches open PRs into `develop`. `main` only receives merges from `develop`.
