@@ -1722,6 +1722,64 @@ describe('saved games', () => {
   const setSeats = (db: DatabaseSync, seats: unknown) =>
     db.prepare('UPDATE games SET seats = ?').run(JSON.stringify(seats));
 
+  it('does not restore a game the host ended early, even when its rows were left behind', async () => {
+    await boot();
+    const { a, b } = await startAndPlay(1);
+    expect(await a.act(MSG_END)).toBe('move');
+    expect(a.game.abandoned).toBe(true);
+    expect(count(db, 'games')).toBe(0);
+    expect(count(db, 'game_moves')).toBe(0);
+    saveGame(db, {
+      instanceId: 'inst-1',
+      gameId: 'left-behind',
+      setup: a.snapshot!.setup!,
+      seats: [
+        { user: a.user, tint: 'poppy' },
+        { user: b.user, tint: 'primrose' },
+      ],
+      hostId: 'u-Madi',
+      moves: a.moves,
+    });
+
+    await restart();
+    const again = await join('Madi');
+    expect(again.lobby!.started).toBe(false);
+    expect(again.moves).toEqual([]);
+    expect(count(db, 'games')).toBe(0);
+    expect(payouts(db)).toEqual([]);
+  });
+
+  it('saves and replays a skipped turn like any other move', async () => {
+    await boot({ nudgeAfterMs: 0 });
+    const { a } = await startAndPlay(1);
+    await playTurn(a); // Mom is up
+    expect(await a.act(MSG_SKIP)).toBe('move');
+    expect(a.moves.at(-1)).toEqual({ type: 'skip', player: 1 });
+    const moves = [...a.moves];
+    expect(count(db, 'game_moves')).toBe(moves.length);
+
+    await restart({ nudgeAfterMs: 0 });
+    const a2 = await join('Madi');
+    expect(a2.moves).toEqual(moves);
+    expect(a2.game.pointer).toBe(0);
+    // The restored game plays on from the skip.
+    await playTurn(a2);
+    expect(count(db, 'game_moves')).toBe(moves.length + 2);
+  });
+
+  it('starts the idle clocks again at the restore, so nudges work after it', async () => {
+    await boot({ nudgeAfterMs: 300 });
+    await startAndPlay(1); // Madi is up again
+    await restart({ nudgeAfterMs: 300 });
+    const a2 = await join('Madi');
+    const b2 = await join('Mom');
+    expect(await b2.expectError(MSG_NUDGE)).toBe('TOO_SOON');
+    await new Promise((r) => setTimeout(r, 350));
+    b2.room.send(MSG_NUDGE);
+    await until(() => a2.nudges.length === 1, 'the nudge');
+    expect(a2.nudges[0]).toMatchObject({ fromUserId: 'u-Mom', toUserId: 'u-Madi' });
+  });
+
   it.each<[string, (db: DatabaseSync) => void]>([
     ['unreadable setup JSON', (db) => db.exec("UPDATE games SET setup = '{nope'")],
     ['a setup the engine refuses', (db) => db.exec(`UPDATE games SET setup = '{"players":9}'`)],

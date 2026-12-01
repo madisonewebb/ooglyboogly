@@ -134,9 +134,11 @@ Discord `instanceId`. Nothing is saved before the host starts, and spectators ar
 - **Resume window**: a game not played for 7 days (`RESUME_WINDOW_MS`, in
   `apps/server/src/rooms/TableRoom.ts`) is not resumed and is deleted. This also applies when a
   table closed because it sat empty for 15 minutes: coming back within the window resumes it.
-- **Finished games** are deleted, not resumed: after a restart you see a fresh lobby. A saved
-  game that cannot be replayed (damaged rows, a move the rules refuse) is logged, deleted and
-  replaced by a fresh lobby.
+- **Finished games**, including one the host ended early, are deleted, not resumed: after a
+  restart you see a fresh lobby. A saved game that cannot be replayed (damaged rows, a move the
+  rules refuse) is logged, deleted and replaced by a fresh lobby.
+- A resumed game restarts its idle clocks, so nudges and skips count from the restart, not from
+  the last move.
 - **Guests** (a new random id on every login, local dev and e2e only) cannot reclaim a seat after
   a restart, so a game with only guests in it is not saved at all.
 - A database failure never interrupts play: it is logged, and the next move saves the whole game
