@@ -1,12 +1,22 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { type ShopEntry, shopEntry } from '@rollhouse/shared';
+import type { GameSetup, Move } from '@rollhouse/rules';
 import {
+  appendMove,
   buyItem,
   buyPower,
+  deleteGame,
   getPowers,
+  loadGame,
+  migrate,
+  MIGRATIONS,
+  purgeGames,
+  saveGame,
+  schemaVersion,
   spendPower,
   equipItem,
   getBalance,
@@ -433,5 +443,298 @@ describe('the shop', () => {
     expect(getBalance(db, 'a')).toBe(0);
     other.close();
     db.close();
+  });
+});
+
+describe('schema versions', () => {
+  const tempDir = () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'rollhouse-db-'));
+    dirs.push(dir);
+    return dir;
+  };
+  const tableNames = (db: DatabaseSync) =>
+    (
+      db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as {
+        name: string;
+      }[]
+    ).map((r) => r.name);
+
+  // The tables exactly as they were before there was a version (migration 1's tables).
+  const LEGACY = `
+    CREATE TABLE boots (id INTEGER PRIMARY KEY, sha TEXT NOT NULL, version TEXT NOT NULL,
+      started_at TEXT NOT NULL);
+    CREATE TABLE wallets (user_id TEXT PRIMARY KEY,
+      coins INTEGER NOT NULL DEFAULT 0 CHECK (coins >= 0),
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE TABLE payouts (game_id TEXT NOT NULL, user_id TEXT NOT NULL,
+      coins INTEGER NOT NULL CHECK (coins >= 0), breakdown TEXT NOT NULL,
+      created_at TEXT NOT NULL, PRIMARY KEY (game_id, user_id));
+    CREATE TABLE inventory (user_id TEXT NOT NULL, item_id TEXT NOT NULL,
+      price_paid INTEGER NOT NULL CHECK (price_paid >= 0), purchased_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, item_id));
+    CREATE TABLE equipped (user_id TEXT NOT NULL, slot TEXT NOT NULL, item_id TEXT NOT NULL,
+      PRIMARY KEY (user_id, slot));
+    CREATE TABLE goals (user_id TEXT PRIMARY KEY, item_id TEXT NOT NULL,
+      updated_at TEXT NOT NULL);
+  `;
+  const pay = { finish: 5, win: 0, yatzy: 0 };
+
+  it('takes a fresh database to the latest version', () => {
+    const db = openDatabase(tempDir());
+    expect(schemaVersion(db)).toBe(MIGRATIONS.length);
+    expect(MIGRATIONS.length).toBeGreaterThanOrEqual(2);
+    expect(tableNames(db)).toEqual(
+      expect.arrayContaining(['boots', 'wallets', 'payouts', 'inventory', 'equipped']),
+    );
+    expect(tableNames(db)).toEqual(
+      expect.arrayContaining(['power_stock', 'goals', 'games', 'game_moves']),
+    );
+    db.close();
+  });
+
+  it('adopts a database made before versioning, keeping its data', () => {
+    const dir = tempDir();
+    const old = new DatabaseSync(path.join(dir, 'rollhouse.db'));
+    old.exec(LEGACY);
+    old.exec(`
+      INSERT INTO wallets VALUES ('a', 77, 't0', 't1');
+      INSERT INTO payouts VALUES ('g1', 'a', 77, '{"finish":10,"win":10,"yatzy":3}', 't1');
+      INSERT INTO inventory VALUES ('a', 'swamp', 40, 't1');
+      INSERT INTO equipped VALUES ('a', 'brew', 'swamp');
+      INSERT INTO boots (sha, version, started_at) VALUES ('abc', '1.0.0', 't0');
+    `);
+    expect(schemaVersion(old)).toBe(0);
+    old.close();
+
+    const db = openDatabase(dir);
+    expect(schemaVersion(db)).toBe(MIGRATIONS.length);
+    expect(getBalance(db, 'a')).toBe(77);
+    expect(db.prepare('SELECT game_id, user_id, coins FROM payouts').all()).toEqual([
+      { game_id: 'g1', user_id: 'a', coins: 77 },
+    ]);
+    expect(ownsItem(db, 'a', 'swamp')).toBe(true);
+    expect(getEquipped(db, 'a')).toEqual({ brew: 'swamp' });
+    expect(recordBoot(db, 'def', '1.0.1')).toBe(2);
+    // The tables it did not have yet are there now, and a paid game stays paid.
+    expect(getPowers(db, 'a')).toEqual({});
+    expect(tableNames(db)).toEqual(expect.arrayContaining(['games', 'game_moves']));
+    expect(payOut(db, 'g1', [{ userId: 'a', coins: 77, breakdown: pay }])).toBe(false);
+    expect(getBalance(db, 'a')).toBe(77);
+    db.close();
+  });
+
+  it('is idempotent: reopening changes nothing', () => {
+    const dir = tempDir();
+    const first = openDatabase(dir);
+    payOut(first, 'g1', [{ userId: 'a', coins: 5, breakdown: pay }]);
+    const version = schemaVersion(first);
+    first.close();
+    for (let i = 0; i < 3; i++) {
+      const again = openDatabase(dir);
+      expect(schemaVersion(again)).toBe(version);
+      expect(getBalance(again, 'a')).toBe(5);
+      again.close();
+    }
+  });
+
+  it('runs only the migrations a database has not had', () => {
+    const db = new DatabaseSync(path.join(tempDir(), 'rollhouse.db'));
+    const ran: number[] = [];
+    const steps = [1, 2, 3].map((n) => () => void ran.push(n));
+    db.exec('PRAGMA user_version = 1');
+    expect(migrate(db, steps)).toBe(3);
+    expect(ran).toEqual([2, 3]);
+    expect(migrate(db, steps)).toBe(3);
+    expect(ran).toEqual([2, 3]);
+    db.close();
+  });
+
+  it('rolls a failing migration back whole and keeps the version', () => {
+    const db = new DatabaseSync(path.join(tempDir(), 'rollhouse.db'));
+    const ran: string[] = [];
+    const steps = [
+      (d: DatabaseSync) => d.exec('CREATE TABLE one (x INTEGER)'),
+      (d: DatabaseSync) => {
+        d.exec('CREATE TABLE two (x INTEGER)');
+        throw new Error('boom');
+      },
+      (d: DatabaseSync) => {
+        ran.push('three');
+        d.exec('CREATE TABLE three (x INTEGER)');
+      },
+    ];
+    expect(() => migrate(db, steps)).toThrow('boom');
+    expect(schemaVersion(db)).toBe(1);
+    expect(db.isTransaction).toBe(false);
+    expect(tableNames(db)).toEqual(['one']);
+    expect(ran).toEqual([]);
+    db.close();
+  });
+
+  it('throws, and leaves the version alone, when a real migration cannot run', () => {
+    // An index already named `games` is in the way of migration 2's table.
+    const dir = tempDir();
+    const odd = new DatabaseSync(path.join(dir, 'rollhouse.db'));
+    odd.exec('PRAGMA user_version = 1');
+    odd.exec('CREATE TABLE other (x INTEGER); CREATE INDEX games ON other (x)');
+    odd.close();
+    expect(() => openDatabase(dir)).toThrow(/already an index named games/);
+    const check = new DatabaseSync(path.join(dir, 'rollhouse.db'));
+    expect(schemaVersion(check)).toBe(1);
+    expect(tableNames(check)).toEqual(['other']);
+    check.close();
+  });
+
+  it('leaves a database from a newer build alone, so a rollback still starts', () => {
+    const dir = tempDir();
+    const db = openDatabase(dir);
+    db.exec(`PRAGMA user_version = ${MIGRATIONS.length + 5}`);
+    db.close();
+    const again = openDatabase(dir);
+    expect(schemaVersion(again)).toBe(MIGRATIONS.length + 5);
+    again.close();
+  });
+});
+
+describe('saved games', () => {
+  const setup: GameSetup = {
+    players: 2,
+    cardsPerPlayer: 1,
+    playStyle: 'turns',
+    multipliers: false,
+    turnOrder: [0, 1],
+  };
+  const roll: Move = { type: 'roll', player: 0, values: [1, 2, 3, 4, 5] };
+  const hold: Move = { type: 'hold', player: 0, die: 2, held: true };
+  const game = (over: object = {}) => ({
+    instanceId: 'inst',
+    gameId: 'g1',
+    setup,
+    seats: [
+      { user: { id: 'a', name: 'Madi', avatar: 'hash' }, tint: 'heather' as const },
+      { user: { id: 'b', name: 'Mom', avatar: null }, tint: 'rose' as const },
+    ],
+    hostId: 'a',
+    moves: [] as Move[],
+    ...over,
+  });
+  const open = () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'rollhouse-db-'));
+    dirs.push(dir);
+    return { dir, db: openDatabase(dir) };
+  };
+  const count = (db: DatabaseSync, table: string) =>
+    (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+
+  it('saves a game and loads it back, moves in order', () => {
+    const { db } = open();
+    expect(loadGame(db, 'inst')).toBeNull();
+    saveGame(db, game({ moves: [roll] }));
+    appendMove(db, 'inst', 1, hold);
+    const saved = loadGame(db, 'inst')!;
+    expect(saved).toMatchObject({
+      gameId: 'g1',
+      setup,
+      hostId: 'a',
+      moves: [roll, hold],
+      seats: [
+        { id: 'a', name: 'Madi', avatar: 'hash', tint: 'heather' },
+        { id: 'b', name: 'Mom', avatar: null, tint: 'rose' },
+      ],
+    });
+    expect(saved.updatedAt >= saved.createdAt).toBe(true);
+    expect(loadGame(db, 'other')).toBeNull();
+    db.close();
+  });
+
+  it('stamps every appended move as the latest activity', async () => {
+    const { db } = open();
+    saveGame(db, game());
+    const before = loadGame(db, 'inst')!;
+    await new Promise((r) => setTimeout(r, 5));
+    appendMove(db, 'inst', 0, roll);
+    const after = loadGame(db, 'inst')!;
+    expect(after.updatedAt > before.updatedAt).toBe(true);
+    expect(after.createdAt).toBe(before.createdAt);
+    db.close();
+  });
+
+  it('replaces the instance game when a new one is saved, and leaves other instances alone', () => {
+    const { db } = open();
+    saveGame(db, game({ moves: [roll, hold] }));
+    saveGame(db, game({ instanceId: 'other', gameId: 'g9', moves: [roll] }));
+    saveGame(db, game({ gameId: 'g2', moves: [roll] }));
+    expect(loadGame(db, 'inst')).toMatchObject({ gameId: 'g2', moves: [roll] });
+    expect(loadGame(db, 'other')).toMatchObject({ gameId: 'g9', moves: [roll] });
+    expect(count(db, 'games')).toBe(2);
+    expect(count(db, 'game_moves')).toBe(2);
+    db.close();
+  });
+
+  it('refuses to append to a game that is not saved, or the same move twice', () => {
+    const { db } = open();
+    // With foreign keys on, the missing game is refused by the moves table itself.
+    expect(() => appendMove(db, 'inst', 0, roll)).toThrow();
+    expect(db.isTransaction).toBe(false);
+    expect(count(db, 'game_moves')).toBe(0);
+    saveGame(db, game({ moves: [roll] }));
+    expect(() => appendMove(db, 'inst', 0, roll)).toThrow();
+    expect(db.isTransaction).toBe(false);
+    expect(count(db, 'game_moves')).toBe(1);
+    db.close();
+  });
+
+  it('refuses to stamp a game that is not saved', () => {
+    const { db } = open();
+    db.exec('PRAGMA foreign_keys = OFF');
+    expect(() => appendMove(db, 'inst', 0, roll)).toThrow(/no saved game/);
+    expect(count(db, 'game_moves')).toBe(0);
+    db.close();
+  });
+
+  it('deletes a game with its moves', () => {
+    const { db } = open();
+    saveGame(db, game({ moves: [roll, hold] }));
+    saveGame(db, game({ instanceId: 'other', moves: [roll] }));
+    deleteGame(db, 'inst');
+    expect(loadGame(db, 'inst')).toBeNull();
+    expect(count(db, 'game_moves')).toBe(1);
+    deleteGame(db, 'inst'); // nothing there is fine
+    db.close();
+  });
+
+  it('purges only games last played before the cutoff', () => {
+    const { db } = open();
+    saveGame(db, game({ instanceId: 'old', moves: [roll, hold] }));
+    saveGame(db, game({ instanceId: 'new', moves: [roll] }));
+    db.prepare(
+      "UPDATE games SET updated_at = '2020-01-01T00:00:00.000Z' WHERE instance_id = 'old'",
+    ).run();
+    expect(purgeGames(db, new Date('2021-01-01T00:00:00Z'))).toBe(1);
+    expect(loadGame(db, 'old')).toBeNull();
+    expect(loadGame(db, 'new')).not.toBeNull();
+    expect(count(db, 'game_moves')).toBe(1);
+    expect(purgeGames(db, new Date('2021-01-01T00:00:00Z'))).toBe(0);
+    db.close();
+  });
+
+  it('throws on damaged rows instead of returning half a game', () => {
+    const { db } = open();
+    saveGame(db, game({ moves: [roll, hold] }));
+    db.prepare('DELETE FROM game_moves WHERE idx = 0').run();
+    expect(() => loadGame(db, 'inst')).toThrow(/missing/);
+    saveGame(db, game({ moves: [roll] }));
+    db.prepare("UPDATE game_moves SET move = '{nope'").run();
+    expect(() => loadGame(db, 'inst')).toThrow();
+    db.close();
+  });
+
+  it('survives the database being closed and reopened', () => {
+    const { dir, db } = open();
+    saveGame(db, game({ moves: [roll] }));
+    db.close();
+    const again = openDatabase(dir);
+    expect(loadGame(again, 'inst')).toMatchObject({ gameId: 'g1', moves: [roll] });
+    again.close();
   });
 });
