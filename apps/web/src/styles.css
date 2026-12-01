@@ -2011,6 +2011,60 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   }
 }
 
+/* Phones: three cards must fit beside the labels, so the pad tightens up instead of clipping. */
+@media (max-width: 30rem) {
+  .pad-col .pad th,
+  .pad-col .pad td {
+    padding-inline: 0.2rem;
+  }
+
+  .pad-col .pad {
+    table-layout: fixed;
+  }
+
+  .pad-col .pad thead th:first-child {
+    width: 6.5rem;
+  }
+
+  .pad-col .pad td {
+    min-width: 0;
+  }
+
+  .pad-col .pad tbody th {
+    font-size: 0.9rem;
+    white-space: normal;
+    line-height: 1.1;
+  }
+
+  .pad-col .pad .die-glyph {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  .pad-col .pad .box-label {
+    gap: 0.3rem;
+  }
+
+  .pad-col .pad .preview {
+    min-width: 0;
+    padding: 0 0.3rem;
+  }
+
+  .pad-col .pad .preview.zero {
+    width: 100%;
+  }
+
+  .pad-col .pad .bonus-boxes {
+    gap: 0.15rem;
+  }
+
+  .pad-col .pad .bonus-boxes span {
+    width: 1.05rem;
+    height: 1.05rem;
+    border-radius: 0.3rem;
+  }
+}
+
 /* Stickers sent at the table float up over the dice, with who sent them. */
 .tray-col {
   position: relative;

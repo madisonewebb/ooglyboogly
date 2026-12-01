@@ -71,6 +71,7 @@ export function createGameServer(config: Config, deps: ServerDeps = {}): Server 
   const TableRoom = createTableRoom({
     sessionSecret: config.sessionSecret,
     version: config.version,
+    sha: config.gitSha,
     emptyTimeoutMs: EMPTY_TIMEOUT_MS,
     reconnectSeconds: RECONNECT_SECONDS,
     db: deps.db ?? null,

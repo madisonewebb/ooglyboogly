@@ -40,7 +40,7 @@ tasks:
       - pnpm -r --parallel typecheck
 
   test:
-    desc: Vitest unit tests (coverage on the rules engine)
+    desc: Vitest unit tests (coverage floors on the rules engine and the server)
     cmds:
       - pnpm exec vitest run --coverage
 

@@ -11,8 +11,11 @@ const api = process.env['API_TARGET'] ?? 'http://localhost:8080';
 
 export default defineConfig({
   plugins: [react()],
-  // The client reloads when the server reports a different version.
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    // The client reloads when the server reports a different build; 'dev' (no GIT_SHA) never does.
+    __BUILD_SHA__: JSON.stringify(process.env['GIT_SHA'] ?? 'dev'),
+  },
   server: {
     port: 5173,
     // In dev the game server runs separately; the room websocket goes straight to :8080.

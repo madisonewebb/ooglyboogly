@@ -124,6 +124,17 @@ export const MSG_HOLD = 'hold';
 export const MSG_SCORE = 'score';
 export const MSG_UNDO = 'undo';
 export const MSG_TINT = 'tint';
+/**
+ * Host only, once the game has started. `skip` ends the turn of whoever is up
+ * without scoring, when they are away or have been idle a while (Take turns).
+ * `end` finishes the game where it stands, paying no coins.
+ */
+export const MSG_SKIP = 'skip';
+export const MSG_END = 'end';
+/** Optional with `skip`: the seat the host means. If the turn has moved on, nothing is skipped. */
+export interface SkipIntent {
+  player: number;
+}
 
 export type SettingsIntent = Partial<LobbySettings>;
 export interface HoldIntent {
@@ -151,8 +162,10 @@ export interface Snapshot {
   /** Null until the host starts the game. */
   setup: GameSetup | null;
   moves: Move[];
-  /** Server version; a client built for another version reloads. */
+  /** Server version, shown to players. */
   version: string;
+  /** The build the server runs (git SHA); a client built from another one reloads. */
+  sha: string;
   /** The user this connection belongs to. */
   you: SessionUser;
   /** Once the game has finished and been paid: what everyone earned. */
@@ -179,6 +192,7 @@ export type ErrorCode =
   | 'STARTED'
   | 'NOT_STARTED'
   | 'BAD_INTENT'
+  | 'TOO_SOON'
   | ShopErrorCode;
 
 export interface ErrorMessage {
@@ -282,7 +296,6 @@ export const STICKER_IDS = [
   'ooglyBoogly',
   'dontShitOnOnes',
   'steamingGarbage',
-  'stressed',
 ] as const;
 /** A sticker anyone may send, or one from a sticker pack the sender owns. */
 export type StickerId = (typeof STICKER_IDS)[number] | PackStickerId;
@@ -305,6 +318,28 @@ export interface ReactionMessage {
 
 /** One sticker per person this often, at most; extras are dropped quietly. */
 export const REACTION_COOLDOWN_MS = 1200;
+
+/* ---------- Nudges ---------- */
+
+/**
+ * A gentle poke for someone who is taking a while. Any seated player who is not
+ * up can nudge whoever is. The server only allows it once that player has been
+ * idle this long (since their turn began, or since their last move).
+ */
+export const NUDGE_AFTER_MS = 30_000;
+/** One nudge per target, and one per sender, in this long. Extras are dropped quietly. */
+export const NUDGE_COOLDOWN_MS = 20_000;
+
+/** Client → server: nudge whoever is up. No payload. */
+export const MSG_NUDGE = 'nudge';
+
+/** Server → every client: `fromUserId` nudged `toUserId`. `id` counts up per table. */
+export const MSG_NUDGED = 'nudged';
+export interface NudgedMessage {
+  id: number;
+  fromUserId: string;
+  toUserId: string;
+}
 
 /** Guest sessions (local dev and e2e only) have ids starting with "guest-". */
 export const isGuestId = (id: string): boolean => id.startsWith('guest-');

@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { activePlayers, applyMove, createGame, isCardFull, replay } from './engine';
+import { activePlayers, applyMove, createGame, isCardFull, replay, tryMove } from './engine';
 import { cardOptions } from './options';
 import { computePayouts } from './payout';
 import { scoreBox } from './scoring';
@@ -68,8 +68,18 @@ function prng(seed: number) {
   };
 }
 
+interface SimulateOptions {
+  /** Use super powers now and then. */
+  powers?: boolean;
+  /** Take turns: the host skips whoever is up now and then. */
+  skips?: boolean;
+  /** End the game early once this many moves have been made. */
+  endAfter?: number;
+}
+
 /** Plays a whole game with random but legal moves, checking invariants on the way. */
-function simulate(setup: GameSetup, seed: number, powers = false) {
+function simulate(setup: GameSetup, seed: number, options: SimulateOptions = {}) {
+  const { powers = false, skips = false, endAfter = Infinity } = options;
   const r = prng(seed);
   let state: GameState = createGame(setup);
   const moves: Move[] = [];
@@ -82,6 +92,20 @@ function simulate(setup: GameSetup, seed: number, powers = false) {
   let guard = 0;
   while (!state.finished) {
     if (++guard > 20_000) throw new Error('game did not finish');
+    if (moves.length >= endAfter) {
+      apply({ type: 'end', player: r(setup.players) });
+      break;
+    }
+    // Skipping the seat that is up scores nothing and passes the turn on.
+    if (skips && setup.playStyle === 'turns' && r(7) === 0) {
+      const up = setup.turnOrder[state.pointer]!;
+      const before = state;
+      apply({ type: 'skip', player: up });
+      expect(state.players.map((p) => p.cards)).toEqual(before.players.map((p) => p.cards));
+      expect(state.players[up]!.turn.rolls).toBe(0);
+      expect(state.players.every((p) => p.lastScore === null)).toBe(true);
+      continue;
+    }
     const actors = activePlayers(state);
     const player = actors[r(actors.length)]!;
     const { turn, cards } = state.players[player]!;
@@ -214,11 +238,50 @@ describe('super power properties', () => {
   it('still finishes and replays identically when powers are used', () => {
     fc.assert(
       fc.property(setupArb, fc.integer(), (setup, seed) => {
-        const { state, moves } = simulate(setup, seed, true);
+        const { state, moves } = simulate(setup, seed, { powers: true });
         expect(state.players.every((p) => p.cards.every(isCardFull))).toBe(true);
         expect(replay(setup, moves)).toEqual(state);
       }),
       { numRuns: 100 },
+    );
+  });
+});
+
+describe('skip and end properties', () => {
+  it('a Take turns game with skips still finishes and replays identically', () => {
+    fc.assert(
+      fc.property(
+        setupArb.filter((s) => s.playStyle === 'turns'),
+        fc.integer(),
+        (setup, seed) => {
+          const { state, moves } = simulate(setup, seed, { skips: true });
+          expect(state.players.every((p) => p.cards.every(isCardFull))).toBe(true);
+          expect(state.abandoned).toBe(false);
+          expect(replay(setup, moves)).toEqual(state);
+        },
+      ),
+      { numRuns: 80 },
+    );
+  });
+
+  it('a game ended early keeps its scores, pays nothing and refuses more moves', () => {
+    fc.assert(
+      fc.property(setupArb, fc.integer(), fc.integer({ min: 0, max: 120 }), (setup, seed, at) => {
+        const { state, moves } = simulate(setup, seed, { skips: true, endAfter: at });
+        // A short game may be played out before the cut-off; every other one is ended.
+        const ended = moves.at(-1)?.type === 'end';
+        expect(state.finished).toBe(true);
+        expect(state.abandoned).toBe(ended);
+        expect(replay(setup, moves)).toEqual(state);
+        expect(activePlayers(state)).toEqual([]);
+        if (!ended) return;
+        const before = replay(setup, moves.slice(0, -1));
+        expect(state.players.map((p) => p.cards)).toEqual(before.players.map((p) => p.cards));
+        expect(computePayouts(state)).toEqual([]);
+        const again = tryMove(state, { type: 'roll', player: 0, values: [1, 2, 3, 4, 5] });
+        expect(again.ok).toBe(false);
+      }),
+      { numRuns: 120 },
     );
   });
 });

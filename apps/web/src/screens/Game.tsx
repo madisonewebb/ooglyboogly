@@ -18,11 +18,13 @@ import {
 import { type Lobby, MSG_HOLD, MSG_ROLL, MSG_SCORE } from '@rollhouse/shared';
 import { BrandBar } from '../Brand';
 import { Avatar } from '../Avatar';
+import { EndGame } from '../EndGame';
+import { canEndGame } from '../hostView';
+import { NudgeBar } from '../Nudge';
 import { ReactionFloats, ReactionPicker } from '../Reactions';
 import { YatzyStage } from '../celebrations/yatzy/YatzyStage';
 import { devCosmetics } from '../cosmetics/devCosmetics';
 import { resolveEquipped } from '../cosmetics/look';
-import { useAvatarMoods } from '../cosmetics/avatars/useAvatarMoods';
 import { useParadeStage } from '../cosmetics/celebrations/useParadeStage';
 import { DiceTray, type RollEvent } from '../dice/DiceTray';
 import { tintOf, tintVars } from '../tint';
@@ -179,7 +181,6 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
   const paradeStage = useParadeStage(game, lobby);
   const wallet = useWallet();
   const usable = usablePowers(game, seat, wallet);
-  const avatarMoods = useAvatarMoods(game);
 
   // Your turn starting (the first one too) gets a little chime and a pulse on your face.
   const myTurn = turns ? up === seat : canAct;
@@ -450,6 +451,7 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
                 </span>
               ) : null}
             </div>
+            <NudgeBar game={game} lobby={lobby} seat={seat} table={table} />
             <ReactionPicker send={table.send} />
 
             <DiceTray
@@ -546,6 +548,7 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
               />
               <p className="hint quiet">{hint || ' '}</p>
             </div>
+            {canEndGame(game, lobby, seat) && <EndGame send={table.send} />}
             <ReactionFloats reactions={table.reactions} lobby={lobby} />
           </section>
 
@@ -563,7 +566,6 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
               up={up}
               done={(s) => isPlayerDone(game, s)}
               pulses={pulses}
-              moods={avatarMoods}
             />
             <div id={PAD_PANEL_ID} role="tabpanel" aria-labelledby={padTabId(viewed)}>
               <h2 className="pad-title">{mine ? 'Your pad' : `${name(viewed)}'s pad`}</h2>

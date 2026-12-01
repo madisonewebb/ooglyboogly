@@ -6,6 +6,7 @@ import {
   DICE_PER_ROLL,
   type Die,
   FACES,
+  type EndMove,
   type GameSetup,
   type GameState,
   type HoldMove,
@@ -19,6 +20,7 @@ import {
   ROLLS_PER_TURN,
   RuleError,
   type ScoreMove,
+  type SkipMove,
   type ExtraTurnMove,
   type Turn,
   type UnscratchMove,
@@ -77,6 +79,7 @@ export function createGame(setup: GameSetup): GameState {
     })),
     pointer: 0,
     finished: false,
+    abandoned: false,
   };
 }
 
@@ -242,6 +245,30 @@ function unscratch(state: GameState, move: UnscratchMove): GameState {
   });
 }
 
+/**
+ * Take turns: the seat up gives up its turn. Nothing is scored; the turn starts
+ * over (for when they come back), and the pointer moves on like it does after a
+ * score. Like a roll, it closes everyone's undo window.
+ */
+function skip(state: GameState, move: SkipMove): GameState {
+  if (state.setup.playStyle !== 'turns') {
+    fail('NOT_TAKE_TURNS', 'skipping a turn only works when taking turns');
+  }
+  const ps = checkActing(state, move.player);
+  const next = withPlayer(state, move.player, { ...ps, turn: freshTurn() });
+  return {
+    ...next,
+    players: next.players.map((p) => ({ ...p, lastScore: null })),
+    pointer: nextPointer(next, state.pointer),
+  };
+}
+
+/** Finishes the game where it stands. It needs only a live game and a real seat. */
+function end(state: GameState, move: EndMove): GameState {
+  checkPlayer(state, move.player);
+  return { ...state, finished: true, abandoned: true };
+}
+
 /** Applies one move, or throws a RuleError. Never mutates its input. */
 export function applyMove(state: GameState, move: Move): GameState {
   switch (move.type) {
@@ -257,6 +284,10 @@ export function applyMove(state: GameState, move: Move): GameState {
       return extraTurn(state, move);
     case 'unscratch':
       return unscratch(state, move);
+    case 'skip':
+      return skip(state, move);
+    case 'end':
+      return end(state, move);
     default:
       return fail('BAD_MOVE', `unknown move ${(move as { type: unknown }).type}`);
   }

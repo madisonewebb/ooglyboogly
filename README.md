@@ -11,7 +11,8 @@ die away from a Yatzy. It's played as a Discord Activity. Each player fills 1 to
 scorecards at once. The server rolls every die (`crypto.randomInt`), and clients only send
 intents.
 
-> Status: milestone 1 (repo and pipeline). The app is a hello-world server and a placeholder page.
+> Status: playable. The whole game works (scorecards, coins, the shop, super powers, reactions and
+> nudges); the sections below say how each part works.
 
 ## Quick start
 
@@ -37,7 +38,7 @@ exists on the dev server, or in a build made with `VITE_LAB=1`.
 | `task lint`      | ESLint and Prettier check                               |
 | `task format`    | Auto-fix lint and formatting                            |
 | `task typecheck` | `tsc` across all packages                               |
-| `task test`      | Vitest, with coverage on the rules engine               |
+| `task test`      | Vitest, with coverage floors on the rules and server    |
 | `task build`     | Production build of client and server                   |
 | `task e2e`       | Playwright (Chromium) against the build                 |
 | `task smoke`     | Post-deploy check: `/health` SHA, then a game WebSocket |
@@ -52,7 +53,7 @@ land; `TUNE='{"gravity":-90}' task tumbles` tries other physics settings.
 ```
 apps/server      Node + Colyseus: /health, game rooms, serves the built client
 apps/web         React + Vite client
-packages/rules   Pure rules reducer (milestone 2)
+packages/rules   Pure rules reducer: scoring, turns and payouts (no randomness)
 packages/shared  Brand name, protocol names, shared types
 e2e/             Playwright tests and the deploy smoke test
 docker/          The single production image (server + client), uid/gid 1000
@@ -60,6 +61,17 @@ manifests/       kustomize base + staging/prod overlays
 ```
 
 Fair dice: ESLint bans `Math.random` in `apps/server` and `packages/rules`.
+
+## Stalled games
+
+Once a game starts, a seat stays held for its player, so someone who closes Discord can block
+everyone in Take turns. Any player can nudge whoever is up after 30 seconds. The host can do more:
+**Skip** the turn of the player who is up (shown once they are away, or as idle as a nudge
+requires), which ends their turn without scoring and moves on, and their boxes stay open for later;
+or **End game** (a quiet link under the dice, with a second tap to confirm), which finishes the game
+with the scores as they stand and pays no coins. Both are ordinary moves in the move log (`skip`
+and `end` in `packages/rules`), so they replay like any other, and the server only accepts them
+from the host (`MSG_SKIP`, `MSG_END`).
 
 ## Coins
 
@@ -75,7 +87,8 @@ five thirds.
 | Score a Yatzy (once per game)       | +3                  |
 | A game played alone, finished       | 1, and nothing else |
 
-Only finished games pay, to seated players only. Guests earn coins only where `GUEST_LOGIN` is on
+Only finished games pay, to seated players only. A game the host ends early pays nothing, to
+anyone: it is flagged `abandoned`, and `computePayouts` returns no rows for it. Guests earn coins only where `GUEST_LOGIN` is on
 (local dev and e2e). Coins are recorded in the `wallets` and `payouts` tables of the game database
 (`apps/server/src/db.ts`); the amounts live in `packages/rules/src/payout.ts`. The balance table is
 `wallets`, not `players`: an earlier version of coins was reverted and may have left a differently
@@ -106,6 +119,41 @@ The shop talks to the table room with `buy`, `equip` and `goal` messages and hea
 `wallet` message. Purchases are recorded in the `inventory` table, what is worn in `equipped` and
 the goal in `goals` (`apps/server/src/db.ts`). The screens are in `apps/web/src/shop/`.
 
+## Saved games
+
+A started game is saved as it is played, so a deploy, a pod restart or a node reboot no longer
+drops everyone into an empty lobby (and does not cost them the payout, which is only paid when
+a game finishes). The server writes the game's setup, its seats and host, and then every
+accepted move to the `games` and `game_moves` tables (`apps/server/src/db.ts`), keyed by the
+Discord `instanceId`. Nothing is saved before the host starts, and spectators are not saved.
+
+- **Resuming**: the first player to open the table after a restart brings the game back, with
+  the same `gameId`, so a payout still lands once. Every seat shows as away until its player
+  returns; players reclaim their seat by Discord user id, and anyone else who arrives is a
+  spectator, exactly as after a dropped connection.
+- **Resume window**: a game not played for 7 days (`RESUME_WINDOW_MS`, in
+  `apps/server/src/rooms/persistence.ts`) is not resumed and is deleted. This also applies when a
+  table closed because it sat empty for 15 minutes: coming back within the window resumes it.
+- **Finished games**, including one the host ended early, are deleted, not resumed: after a
+  restart you see a fresh lobby. A saved game that cannot be replayed (damaged rows, a move the
+  rules refuse) is logged, deleted and replaced by a fresh lobby.
+- A resumed game restarts its idle clocks, so nudges and skips count from the restart, not from
+  the last move.
+- **Guests** (a new random id on every login, local dev and e2e only) cannot reclaim a seat after
+  a restart, so a game with only guests in it is not saved at all.
+- A database failure never interrupts play: it is logged, and the next move saves the whole game
+  again.
+
+### Database versions
+
+The schema is an ordered list of migrations in `apps/server/src/db.ts`. `PRAGMA user_version`
+holds how many have run; on start the server runs the rest, each in its own transaction that also
+raises the version, so a failing step changes nothing. Add new tables or columns as a new
+migration at the end; never edit one that has shipped. The first migration is the schema from
+before versions existed (all `IF NOT EXISTS`), so a database from an older build, with
+`user_version` 0, adopts it with its data untouched. A database that is ahead of the code
+(after rolling back a deploy) is left alone.
+
 ## Branches and releases
 
 - Feature branches open PRs into `develop`. `main` only receives merges from `develop`.
@@ -124,13 +172,26 @@ the goal in `goals` (`apps/server/src/db.ts`). The screens are in `apps/web/src/
 
 On every push to `develop` or `main`, `.github/workflows/deploy.yml`:
 
-1. Builds `ghcr.io/madisonewebb/ooglyboogly:<sha>` (linux/amd64) with the registry build cache.
-2. Commits that tag to the private `home-lab` repo, in
+1. Waits for the CI workflow (`ci.yaml`) to finish on the same commit (the `gate` job) and stops
+   if it did not succeed.
+2. Builds `ghcr.io/madisonewebb/ooglyboogly:<sha>` (linux/amd64) with the registry build cache.
+3. Commits that tag to the private `home-lab` repo, in
    `argocd/applications/ooglyboogly-staging.yaml` or `ooglyboogly.yaml`
    (`spec.source.kustomize.images`). CI never commits to this repo.
-3. ArgoCD syncs the overlay from this repo (public, over HTTPS) with that image.
-4. Polls `/health` until it reports the new SHA (10-minute limit), then joins a game room over
+4. ArgoCD syncs the overlay from this repo (public, over HTTPS) with that image.
+5. Polls `/health` until it reports the new SHA (10-minute limit), then joins a game room over
    WebSocket.
+
+Deploy and CI both start on the push, and neither branch is protected, so the gate is what keeps a
+red commit from shipping. `scripts/wait-for-ci.sh` polls with `gh` for up to 5 minutes for the CI
+run to appear and up to 22 more for it to finish. It fails the deploy if CI failed, timed out or
+was cancelled; a newer push cancels the older commit's CI run, so a superseded commit is skipped.
+After a flaky CI run passes on re-run, re-run the failed Deploy job too. The script is tested
+against a stub `gh` (`scripts/wait-for-ci.test.sh`, run by `task test`).
+
+The client is built with the commit SHA and the server reports its own in every snapshot, so an
+open client reloads once when a deploy ships a different build, even when the package version did
+not change. A client built without `GIT_SHA` (local dev, e2e) never reloads.
 
 The pod is pinned to `k3s-control-plane`. Its SQLite volume (`local-path`, 1Gi) is annotated so
 ArgoCD never prunes or deletes it.

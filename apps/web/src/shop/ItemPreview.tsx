@@ -29,41 +29,13 @@ const GLYPHS: Record<Slot, ReactNode> = {
       <path d="M50 44l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" />
     </>
   ),
-  hat: (
-    <>
-      <path d="M20 46L30 12h6l10 34z" />
-      <path d="M12 46h40" />
-      <path d="M24 38h18" />
-    </>
-  ),
-  face: (
-    <>
-      <circle cx="20" cy="32" r="9" />
-      <circle cx="44" cy="32" r="9" />
-      <path d="M29 31h6M11 30l-5-4M53 30l5-4" />
-    </>
-  ),
-  held: (
-    <>
-      <path d="M14 52L44 22" />
-      <path d="M46 8l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" />
-    </>
-  ),
-  aura: (
-    <>
-      <path d="M32 10l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" />
-      <circle cx="14" cy="42" r="3" />
-      <circle cx="50" cy="38" r="2.4" />
-      <path d="M44 52l1.4 3.6L49 57l-3.6 1.4L44 62l-1.4-3.6L39 57l3.6-1.4z" />
-    </>
-  ),
 };
 
 export function ItemPreview({ entry }: { entry: ShopEntry }) {
   if (entry.slot === null) {
     const pack = STICKER_PACKS.find((p) => p.id === entry.id);
     return (
-      <div className="preview preview-pack" aria-hidden="true">
+      <div className="item-preview preview-pack" aria-hidden="true">
         {pack?.stickers.map((id) => (
           <img key={id} src={STICKERS[id].art} alt="" width={64} height={64} />
         ))}
@@ -71,7 +43,7 @@ export function ItemPreview({ entry }: { entry: ShopEntry }) {
     );
   }
   return (
-    <div className="preview preview-glyph" data-slot={entry.slot} aria-hidden="true">
+    <div className="item-preview preview-glyph" data-slot={entry.slot} aria-hidden="true">
       <svg
         viewBox="0 0 64 64"
         width="64"

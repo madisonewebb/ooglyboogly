@@ -98,7 +98,28 @@ export interface UnscratchMove {
   box: Box;
 }
 
-export type Move = RollMove | HoldMove | ScoreMove | UndoMove | ExtraTurnMove | UnscratchMove;
+/**
+ * Take turns: the seat that is up gives up its turn without scoring, because it
+ * is stalled (the host's call). The turn passes on; the seat's boxes stay open
+ * and it simply gets another turn later. `player` is the seat being skipped.
+ */
+export interface SkipMove {
+  type: 'skip';
+  player: number;
+}
+
+/**
+ * Ends the game right now with the scores as they stand (the host's call).
+ * `player` is the seat that ended it. An ended game is `abandoned`: it shows
+ * its scores but pays nothing.
+ */
+export interface EndMove {
+  type: 'end';
+  player: number;
+}
+
+export type Move =
+  RollMove | HoldMove | ScoreMove | UndoMove | ExtraTurnMove | UnscratchMove | SkipMove | EndMove;
 
 export interface Card {
   /** Filled boxes and the points written in them. */
@@ -135,6 +156,8 @@ export interface GameState {
   /** Index into setup.turnOrder of whoever is up (Take turns only). */
   readonly pointer: number;
   readonly finished: boolean;
+  /** Finished early by an `end` move, not by filling every box: pays no coins. */
+  readonly abandoned: boolean;
 }
 
 export type RuleErrorCode =
@@ -155,7 +178,8 @@ export type RuleErrorCode =
   | 'JOKER_FORCED'
   | 'NOTHING_TO_UNDO'
   | 'ROLLS_LEFT'
-  | 'NOT_A_ZERO';
+  | 'NOT_A_ZERO'
+  | 'NOT_TAKE_TURNS';
 
 export class RuleError extends Error {
   readonly code: RuleErrorCode;

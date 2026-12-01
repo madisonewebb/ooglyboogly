@@ -290,6 +290,7 @@ Rounded, friendly and press-able.
 - **Segmented:** a row of pills; the selected one slides a violet pill behind its label (text on-strong, 700).
 - **Disabled:** quiet text with a dashed border; a disabled primary loses its pink and shadow.
 - **Corner icons:** 2.9rem circles with line icons; on the table band they go transparent with a moonlight border.
+- **Quiet link:** the host's End game under the dice is an underlined quiet-text button with no border, so it is never the thing to tap; it asks once more (a small sheet with the safe answer focused) before anything ends. The host's Skip is an ordinary nudge pill.
 
 ### Chips
 - **Score option:** lilac wash fill, full row width, a faint inset ring; lifts 1px on hover.
