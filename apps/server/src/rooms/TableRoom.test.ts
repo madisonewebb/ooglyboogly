@@ -30,14 +30,23 @@ import {
   MSG_SNAPSHOT,
   MSG_START,
   MSG_UNDO,
+  MSG_BUY,
+  MSG_BUY_POWER,
+  MSG_USE_POWER,
+  MSG_EQUIP,
+  MSG_GOAL,
   MSG_REACT,
   MSG_REACTION,
+  MSG_WALLET,
   type ReactionMessage,
   type SessionUser,
+  shopEntry,
+  type ShopEntry,
   type Snapshot,
   TABLE_ROOM,
+  type WalletMessage,
 } from '@rollhouse/shared';
-import { getBalance, openDatabase } from '../db';
+import { getBalance, openDatabase, payOut } from '../db';
 import { signSession } from '../session';
 import { startTestServer, TEST_SECRET, type TestServer } from '../test-server';
 import { mergeSettings } from './TableRoom';
@@ -65,6 +74,9 @@ class Player {
   reactions: ReactionMessage[] = [];
   /** The latest payout message, once the game has been paid. */
   payout: PayoutMessage | null = null;
+  /** This player's own account: from the snapshot, then every wallet message. */
+  wallet: WalletMessage | null = null;
+  wallets = 0;
   /** The tumble seed of each roll message, in order. */
   tumbles: (number | undefined)[] = [];
   constructor(
@@ -75,6 +87,11 @@ class Player {
       this.snapshot = s;
       this.lobby = s.lobby;
       this.moves = [...s.moves];
+      this.wallet = s.wallet ?? null;
+    });
+    room.onMessage(MSG_WALLET, (w: WalletMessage) => {
+      this.wallet = w;
+      this.wallets++;
     });
     room.onMessage(MSG_LOBBY, (l: Lobby) => (this.lobby = l));
     room.onMessage(MSG_MOVE, (m: MoveMessage) => {
@@ -654,4 +671,496 @@ describe('coin payouts', () => {
     expect((await join('Late')).snapshot!.payout).toBeUndefined();
     expect(error).toHaveBeenCalledWith(expect.stringMatching(/payout failed/), expect.anything());
   });
+});
+
+describe('the shop', () => {
+  const dirs: string[] = [];
+  const dbs: DatabaseSync[] = [];
+  afterEach(() => {
+    for (const db of dbs.splice(0)) {
+      try {
+        db.close();
+      } catch {
+        // a test closed it on purpose
+      }
+    }
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+  const breakdown = { finish: 10, win: 0, yatzy: 0 };
+  /** A database where `u-Madi` has earned `coins`. */
+  const openDb = (coins = 100) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'rollhouse-shop-'));
+    dirs.push(dir);
+    const db = openDatabase(dir);
+    dbs.push(db);
+    if (coins > 0) payOut(db, 'seed', [{ userId: 'u-Madi', coins, breakdown }]);
+    return db;
+  };
+  const withDb = async (db: DatabaseSync, table: object = {}, env: NodeJS.ProcessEnv = {}) => {
+    t = await startTestServer(env, { db, table });
+  };
+  const own = (db: DatabaseSync, userId: string, itemId: string) =>
+    db.prepare("INSERT INTO inventory VALUES (?, ?, 40, 'seed')").run(userId, itemId);
+
+  /** Sends a shop message and waits for the wallet (and any error) that answers it. */
+  async function shop(p: Player, type: string, body?: unknown) {
+    const wallets = p.wallets;
+    const errors = p.errors.length;
+    p.room.send(type, body);
+    await until(() => p.wallets > wallets, `${type} to be answered`);
+    return { wallet: p.wallet!, error: p.errors.length > errors ? p.errors.at(-1)! : null };
+  }
+
+  it('sends each player their own wallet when they join', async () => {
+    const db = openDb(100);
+    own(db, 'u-Madi', 'violetMurk');
+    await withDb(db);
+    const a = await join('Madi');
+    const b = await join('Mom');
+    expect(a.wallet).toEqual({
+      balance: 100,
+      owned: ['violetMurk'],
+      equipped: {},
+      goal: null,
+      powers: {},
+      canBuy: true,
+    });
+    expect(b.wallet).toEqual({
+      balance: 0,
+      owned: [],
+      equipped: {},
+      goal: null,
+      powers: {},
+      canBuy: true,
+    });
+  });
+
+  it('buys at the catalog price, whatever price the client claims', async () => {
+    const db = openDb(100);
+    await withDb(db);
+    const a = await join('Madi');
+    const { wallet, error } = await shop(a, MSG_BUY, { item: 'violetMurk', price: 1, user: 'x' });
+    expect(error).toBeNull();
+    expect(wallet).toMatchObject({ balance: 60, owned: ['violetMurk'] });
+    expect(getBalance(db, 'u-Madi')).toBe(60);
+  });
+
+  it('never charges twice for a retry, and says so', async () => {
+    const db = openDb(100);
+    await withDb(db);
+    const a = await join('Madi');
+    await shop(a, MSG_BUY, { item: 'violetMurk' });
+    for (let i = 0; i < 2; i++) {
+      const { wallet, error } = await shop(a, MSG_BUY, { item: 'violetMurk' });
+      expect(error?.code).toBe('ALREADY_OWNED');
+      expect(wallet.balance).toBe(60);
+    }
+    expect(getBalance(db, 'u-Madi')).toBe(60);
+  });
+
+  /** The real catalog, except that these two items are coming soon whatever the catalog says today. */
+  const soonLookup = (id: unknown): ShopEntry | undefined => {
+    const e = shopEntry(id);
+    return e && ['bone', 'ghostParade'].includes(e.id) ? { ...e, available: false } : e;
+  };
+
+  it('refuses what is coming soon, unknown, unaffordable or malformed', async () => {
+    const db = openDb(50);
+    await withDb(db, { shopLookup: soonLookup });
+    const a = await join('Madi');
+    const codes: string[] = [];
+    for (const body of [
+      { item: 'bone' },
+      { item: 'ghostParade' },
+      { item: 'nothing' },
+      { item: 5 },
+      {},
+      'violetMurk',
+      null,
+    ]) {
+      codes.push((await shop(a, MSG_BUY, body)).error!.code);
+    }
+    expect(codes).toEqual([
+      'NOT_AVAILABLE',
+      'NOT_AVAILABLE',
+      'UNKNOWN_ITEM',
+      'UNKNOWN_ITEM',
+      'UNKNOWN_ITEM',
+      'UNKNOWN_ITEM',
+      'UNKNOWN_ITEM',
+    ]);
+    await shop(a, MSG_BUY, { item: 'violetMurk' });
+    const poor = await shop(a, MSG_BUY, { item: 'obsidian' });
+    expect(poor.error?.code).toBe('NOT_ENOUGH_COINS');
+    expect(getBalance(db, 'u-Madi')).toBe(10);
+  });
+
+  it('tells every device of a player, and nobody else', async () => {
+    const db = openDb(100);
+    await withDb(db);
+    const phone = await join('Madi', 'inst-1', 'u-Madi');
+    const laptop = await join('Madi', 'inst-1', 'u-Madi');
+    const mom = await join('Mom');
+    const before = mom.wallets;
+    await shop(phone, MSG_BUY, { item: 'violetMurk' });
+    await until(() => laptop.wallet?.balance === 60, 'the second device to hear');
+    expect(laptop.wallet!.owned).toEqual(['violetMurk']);
+    expect(mom.wallets).toBe(before);
+    expect(mom.wallet!.balance).toBe(0);
+    // Nothing in the lobby carries a balance or inventory.
+    expect(JSON.stringify(mom.lobby)).not.toContain('violetMurk');
+  });
+
+  it('acts only for the signed-in player, never a user named in the message', async () => {
+    const db = openDb(100);
+    await withDb(db);
+    const a = await join('Madi');
+    const mom = await join('Mom');
+    const { error } = await shop(mom, MSG_BUY, { item: 'violetMurk', userId: 'u-Madi' });
+    expect(error?.code).toBe('NOT_ENOUGH_COINS');
+    expect(getBalance(db, 'u-Madi')).toBe(100);
+    const eq = await shop(mom, MSG_EQUIP, { slot: 'diceSkin', item: 'bone', userId: 'u-Madi' });
+    expect(eq.error?.code).toBe('NOT_OWNED');
+    expect(a.wallet!.balance).toBe(100);
+  });
+
+  it('refuses a guest unless guest payouts are on, and a table with no database', async () => {
+    const db = openDb(0);
+    await withDb(db, { guestPayouts: false });
+    const g = await join('Gia', 'inst-1', 'guest-1');
+    expect(g.wallet).toMatchObject({ canBuy: false, balance: 0 });
+    payOut(db, 'seed', [{ userId: 'guest-1', coins: 100, breakdown }]);
+    const { error } = await shop(g, MSG_BUY, { item: 'violetMurk' });
+    expect(error?.code).toBe('SHOP_CLOSED');
+    expect(getBalance(db, 'guest-1')).toBe(100);
+    expect((await shop(g, MSG_GOAL, { item: 'violetMurk' })).error?.code).toBe('SHOP_CLOSED');
+    await t!.close();
+
+    // Where guests are paid (dev and e2e), they can shop.
+    t = await startTestServer({}, { db, table: { guestPayouts: true } });
+    const g2 = await join('Gia', 'inst-2', 'guest-1');
+    expect(g2.wallet).toMatchObject({ canBuy: true, balance: 100 });
+    expect((await shop(g2, MSG_BUY, { item: 'violetMurk' })).error).toBeNull();
+    await t.close();
+
+    t = await startTestServer();
+    const none = await join('Madi');
+    expect(none.wallet).toEqual({
+      balance: 0,
+      owned: [],
+      equipped: {},
+      goal: null,
+      powers: {},
+      canBuy: false,
+    });
+    expect((await shop(none, MSG_BUY, { item: 'violetMurk' })).error?.code).toBe('SHOP_CLOSED');
+  });
+
+  it('equips and unequips an owned item, and the whole table sees it', async () => {
+    const db = openDb(0);
+    own(db, 'u-Madi', 'bone');
+    own(db, 'u-Madi', 'swamp');
+    await withDb(db);
+    const a = await join('Madi');
+    const b = await join('Mom');
+    expect(b.lobby!.seats[0]).not.toHaveProperty('equipped');
+
+    const on = await shop(a, MSG_EQUIP, { slot: 'diceSkin', item: 'bone' });
+    expect(on.error).toBeNull();
+    expect(on.wallet.equipped).toEqual({ diceSkin: 'bone' });
+    await until(() => b.lobby!.seats[0]!.equipped?.diceSkin === 'bone', 'Mom to see it');
+    await shop(a, MSG_EQUIP, { slot: 'brew', item: 'swamp' });
+    await until(() => b.lobby!.seats[0]!.equipped?.brew === 'swamp', 'the brew');
+    expect(b.lobby!.seats[1]).not.toHaveProperty('equipped');
+
+    await shop(a, MSG_EQUIP, { slot: 'diceSkin', item: null });
+    await until(() => b.lobby!.seats[0]!.equipped?.diceSkin === undefined, 'it to come off');
+    expect(b.lobby!.seats[0]!.equipped).toEqual({ brew: 'swamp' });
+
+    // It is remembered: a new connection sits down wearing it.
+    await a.room.leave();
+    await until(() => b.lobby!.seats.length === 1, 'Madi to leave');
+    const again = await join('Madi');
+    expect(again.lobby!.seats.find((s) => s.user.id === 'u-Madi')!.equipped).toEqual({
+      brew: 'swamp',
+    });
+    expect(again.wallet!.equipped).toEqual({ brew: 'swamp' });
+  });
+
+  it('refuses to equip what you do not own, in the wrong slot, or that does not exist', async () => {
+    const db = openDb(0);
+    own(db, 'u-Madi', 'swamp');
+    await withDb(db);
+    const a = await join('Madi');
+    const codes: string[] = [];
+    for (const body of [
+      { slot: 'diceSkin', item: 'bone' },
+      { slot: 'diceSkin', item: 'swamp' },
+      { slot: 'diceSkin', item: 'ghost' },
+      { slot: 'sidekick', item: 'swamp' },
+      { item: 'swamp' },
+      'swamp',
+    ]) {
+      codes.push((await shop(a, MSG_EQUIP, body)).error!.code);
+    }
+    expect(codes).toEqual([
+      'NOT_OWNED',
+      'UNKNOWN_ITEM',
+      'UNKNOWN_ITEM',
+      'BAD_INTENT',
+      'BAD_INTENT',
+      'BAD_INTENT',
+    ]);
+    expect(a.wallet!.equipped).toEqual({});
+  });
+
+  it('only lets you change your look in the lobby', async () => {
+    const db = openDb(0);
+    own(db, 'u-Madi', 'bone');
+    await withDb(db);
+    const a = await join('Madi');
+    await shop(a, MSG_EQUIP, { slot: 'diceSkin', item: 'bone' });
+    await startGame(a, [], { cardsPerPlayer: 1 });
+    expect(await a.expectError(MSG_EQUIP, { slot: 'diceSkin', item: null })).toBe('STARTED');
+    // The look the seat started with is still the one the table sees.
+    expect(a.lobby!.seats[0]!.equipped).toEqual({ diceSkin: 'bone' });
+    expect(getEquippedRow(db)).toEqual([{ slot: 'diceSkin', item_id: 'bone' }]);
+  });
+
+  it('keeps the look a seat started with, even if its player reconnects', async () => {
+    const db = openDb(0);
+    own(db, 'u-Madi', 'bone');
+    await withDb(db);
+    const a = await join('Madi');
+    await shop(a, MSG_EQUIP, { slot: 'diceSkin', item: 'bone' });
+    await startGame(a, [], { cardsPerPlayer: 1 });
+    await a.room.leave();
+    const back = await join('Madi');
+    expect(back.lobby!.seats[0]!.equipped).toEqual({ diceSkin: 'bone' });
+  });
+
+  it('pins a goal, follows it to another device, and clears it when bought', async () => {
+    const db = openDb(100);
+    await withDb(db, { shopLookup: soonLookup });
+    const a = await join('Madi');
+    expect((await shop(a, MSG_GOAL, { item: 'obsidian' })).wallet.goal).toBe('obsidian');
+    const other = await join('Madi', 'inst-2', 'u-Madi');
+    expect(other.wallet!.goal).toBe('obsidian');
+    expect((await shop(a, MSG_GOAL, { item: 'bone' })).error?.code).toBe('NOT_AVAILABLE');
+    expect((await shop(a, MSG_GOAL, {})).error?.code).toBe('UNKNOWN_ITEM');
+    expect((await shop(a, MSG_BUY, { item: 'obsidian' })).wallet.goal).toBeNull();
+    expect((await shop(a, MSG_GOAL, { item: 'obsidian' })).error?.code).toBe('ALREADY_OWNED');
+    expect((await shop(a, MSG_GOAL, { item: 'violetMurk' })).wallet.goal).toBe('violetMurk');
+    expect((await shop(a, MSG_GOAL, { item: null })).wallet.goal).toBeNull();
+  });
+
+  it('lets a watcher shop for themselves but not be seen wearing anything', async () => {
+    const db = openDb(100);
+    own(db, 'u-Eve', 'bone');
+    await withDb(db);
+    const a = await join('Madi');
+    await startGame(a, [], { cardsPerPlayer: 1 });
+    const eve = await join('Eve', 'inst-1', 'u-Eve');
+    expect((await shop(eve, MSG_BUY, { item: 'violetMurk' })).error?.code).toBe('NOT_ENOUGH_COINS');
+    expect(eve.lobby!.spectators.map((u) => u.name)).toEqual(['Eve']);
+  });
+
+  it('takes pack stickers only from the player who owns the pack', async () => {
+    const db = openDb(100);
+    await withDb(db);
+    const a = await join('Madi');
+    const b = await join('Mom');
+    // A pack sticker without the pack is refused, and nobody sees it.
+    expect(await sendSticker(a, 'ribbit')).toBe('NOT_OWNED');
+    expect(b.reactions).toEqual([]);
+    // A default sticker is free.
+    expect(await sendSticker(a, 'cheering')).toBeNull();
+
+    // Packs are not for sale right now, so the player is given one directly.
+    own(db, 'u-Madi', 'cauldronCrew');
+    await new Promise((r) => setTimeout(r, 1300));
+    expect(await sendSticker(a, 'ribbit')).toBeNull();
+    await until(() => b.reactions.some((r) => r.sticker === 'ribbit'), 'Mom to see ribbit');
+    // The other pack is still locked, and Mom, who owns nothing, cannot send ribbit.
+    await new Promise((r) => setTimeout(r, 1300));
+    expect(await sendSticker(a, 'broom')).toBe('NOT_OWNED');
+    expect(await sendSticker(b, 'ribbit')).toBe('NOT_OWNED');
+  });
+
+  it('refuses pack stickers where there is no database', async () => {
+    t = await startTestServer();
+    const a = await join('Madi');
+    expect(await sendSticker(a, 'ribbit')).toBe('NOT_OWNED');
+  });
+
+  it('sends the new balance after a game pays out', async () => {
+    const db = openDb(0);
+    await withDb(db);
+    const a = await join('Madi');
+    await startGame(a, [], { cardsPerPlayer: 1 });
+    const before = a.wallets;
+    for (let turn = 0; turn < 13; turn++) await playTurn(a);
+    await until(() => a.wallets > before, 'the wallet after the payout');
+    expect(a.wallet!.balance).toBe(getBalance(db, 'u-Madi'));
+    expect(a.wallet!.balance).toBeGreaterThan(0);
+  });
+
+  describe('super powers', () => {
+    const stock = (db: DatabaseSync, userId: string, power: string, qty: number) =>
+      db.prepare('INSERT INTO power_stock VALUES (?, ?, ?)').run(userId, power, qty);
+    const qty = (db: DatabaseSync, power: string) =>
+      (
+        db
+          .prepare("SELECT qty FROM power_stock WHERE user_id = 'u-Madi' AND power_id = ?")
+          .get(power) as { qty: number } | undefined
+      )?.qty;
+
+    it('sells powers at the listed price, as many as there are coins for', async () => {
+      const db = openDb(150);
+      await withDb(db);
+      const a = await join('Madi');
+      expect(a.wallet!.powers).toEqual({});
+      const one = await shop(a, MSG_BUY_POWER, { power: 'extraTurn', price: 1 });
+      expect(one.error).toBeNull();
+      expect(one.wallet).toMatchObject({ balance: 70, powers: { extraTurn: 1 } });
+      expect((await shop(a, MSG_BUY_POWER, { power: 'unscratch' })).wallet.powers).toEqual({
+        extraTurn: 1,
+        unscratch: 1,
+      });
+      expect((await shop(a, MSG_BUY_POWER, { power: 'extraTurn' })).error?.code).toBe(
+        'NOT_ENOUGH_COINS',
+      );
+      expect((await shop(a, MSG_BUY_POWER, { power: 'nope' })).error?.code).toBe('UNKNOWN_ITEM');
+      expect((await shop(a, MSG_BUY_POWER)).error?.code).toBe('UNKNOWN_ITEM');
+      expect(getBalance(db, 'u-Madi')).toBe(10);
+      expect(qty(db, 'extraTurn')).toBe(1);
+    });
+
+    it('follows the player to another device', async () => {
+      const db = openDb(100);
+      stock(db, 'u-Madi', 'unscratch', 2);
+      await withDb(db);
+      await join('Madi');
+      const other = await join('Madi', 'inst-2', 'u-Madi');
+      expect(other.wallet!.powers).toEqual({ unscratch: 2 });
+    });
+
+    it('spends an extra turn only when it is legal, and keeps the dice', async () => {
+      const db = openDb(0);
+      stock(db, 'u-Madi', 'extraTurn', 1);
+      await withDb(db);
+      const a = await join('Madi');
+      await startGame(a, [], { cardsPerPlayer: 1 });
+      // Not before the rolls are spent: refused, and nothing is used up.
+      expect(await a.expectError(MSG_USE_POWER, { power: 'extraTurn' })).toBe('ROLLS_LEFT');
+      expect(qty(db, 'extraTurn')).toBe(1);
+      for (let i = 0; i < 3; i++) await a.act(MSG_ROLL);
+      const dice = a.game.players[0]!.turn.dice;
+      const used = await shop(a, MSG_USE_POWER, { power: 'extraTurn' });
+      expect(used.error).toBeNull();
+      expect(used.wallet.powers).toEqual({});
+      expect(a.moves.at(-1)).toEqual({ type: 'extraTurn', player: 0 });
+      expect(a.game.players[0]!.turn).toMatchObject({ rolls: 0, dice });
+      expect(qty(db, 'extraTurn')).toBe(0);
+      // And it can roll again.
+      expect(await a.act(MSG_ROLL)).toBe('move');
+      // None left: the move is refused even when it would be legal.
+      for (let i = 0; i < 2; i++) await a.act(MSG_ROLL);
+      const none = await shop(a, MSG_USE_POWER, { power: 'extraTurn' });
+      expect(none.error?.code).toBe('NO_POWER');
+      expect(a.game.players[0]!.turn.rolls).toBe(3);
+    });
+
+    it('reopens a scratched box and spends one unscratch', async () => {
+      const db = openDb(0);
+      stock(db, 'u-Madi', 'unscratch', 2);
+      await withDb(db);
+      const a = await join('Madi');
+      await startGame(a, [], { cardsPerPlayer: 1 });
+      await a.act(MSG_ROLL);
+      const ps = a.game.players[0]!;
+      const zero = cardOptions(ps.cards[0]!, ps.turn.dice!).options.find(
+        (o) => o.allowed && o.value === 0,
+      )!;
+      expect(zero).toBeDefined();
+      await a.act(MSG_SCORE, { card: 0, box: zero.box });
+      // A box that was not scratched is refused, and nothing is used up.
+      const other = zero.box === 'chance' ? 'ones' : 'chance';
+      expect(await a.expectError(MSG_USE_POWER, { power: 'unscratch', card: 0, box: other })).toBe(
+        'NOT_A_ZERO',
+      );
+      expect(qty(db, 'unscratch')).toBe(2);
+      const used = await shop(a, MSG_USE_POWER, { power: 'unscratch', card: 0, box: zero.box });
+      expect(used.error).toBeNull();
+      expect(used.wallet.powers).toEqual({ unscratch: 1 });
+      expect(a.game.players[0]!.cards[0]!.boxes[zero.box]).toBeUndefined();
+    });
+
+    it('refuses for watchers, before the start, bad intents and guests', async () => {
+      const db = openDb(0);
+      stock(db, 'u-Madi', 'extraTurn', 1);
+      stock(db, 'guest-1', 'extraTurn', 1);
+      await withDb(db, { guestPayouts: false });
+      const a = await join('Madi');
+      expect(await a.expectError(MSG_USE_POWER, { power: 'extraTurn' })).toBe('NOT_STARTED');
+      await startGame(a, [], { cardsPerPlayer: 1 });
+      expect(await a.expectError(MSG_USE_POWER)).toBe('BAD_INTENT');
+      expect(await a.expectError(MSG_USE_POWER, { power: 'bone' })).toBe('BAD_INTENT');
+      const eve = await join('Eve', 'inst-1', 'u-Eve');
+      expect(await eve.expectError(MSG_USE_POWER, { power: 'extraTurn' })).toBe('NOT_SEATED');
+      expect((await shop(eve, MSG_BUY_POWER, { power: 'extraTurn' })).error?.code).toBe(
+        'NOT_ENOUGH_COINS',
+      );
+      expect(qty(db, 'extraTurn')).toBe(1);
+      await t!.close();
+
+      // A guest where guests cannot shop, and a table with no database at all.
+      t = await startTestServer({}, { db, table: { guestPayouts: false } });
+      const g = await join('Gia', 'inst-3', 'guest-1');
+      expect((await shop(g, MSG_BUY_POWER, { power: 'extraTurn' })).error?.code).toBe(
+        'SHOP_CLOSED',
+      );
+      await startGame(g, [], { cardsPerPlayer: 1 });
+      expect(await g.expectError(MSG_USE_POWER, { power: 'extraTurn' })).toBe('SHOP_CLOSED');
+    });
+
+    it('answers with an error, not a crash, when the stock cannot be written', async () => {
+      const db = openDb(0);
+      stock(db, 'u-Madi', 'extraTurn', 1);
+      await withDb(db);
+      const a = await join('Madi');
+      await startGame(a, [], { cardsPerPlayer: 1 });
+      for (let i = 0; i < 3; i++) await a.act(MSG_ROLL);
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      db.exec('DROP TABLE power_stock');
+      const { error } = await shop(a, MSG_USE_POWER, { power: 'extraTurn' });
+      expect(error?.code).toBe('SHOP_CLOSED');
+      expect(a.game.players[0]!.turn.rolls).toBe(3);
+      vi.restoreAllMocks();
+    });
+  });
+
+  it('answers with an error, not a crash, when the database fails', async () => {
+    const db = openDb(100);
+    await withDb(db);
+    const a = await join('Madi');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    db.exec('DROP TABLE inventory');
+    const { error } = await shop(a, MSG_BUY, { item: 'violetMurk' });
+    expect(error?.code).toBe('SHOP_CLOSED');
+    expect(getBalance(db, 'u-Madi')).toBe(100);
+    vi.restoreAllMocks();
+  });
+
+  /** Sends a sticker and returns the error code, or null when it was accepted. */
+  async function sendSticker(p: Player, sticker: string): Promise<string | null> {
+    const errors = p.errors.length;
+    p.room.send(MSG_REACT, { sticker });
+    await new Promise((r) => setTimeout(r, 120));
+    return p.errors.length > errors ? p.errors.at(-1)!.code : null;
+  }
+
+  function getEquippedRow(db: DatabaseSync) {
+    return db.prepare('SELECT slot, item_id FROM equipped').all();
+  }
 });

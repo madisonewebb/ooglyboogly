@@ -1,4 +1,7 @@
 import type { Box, GameSetup, Move, PlayStyle, RuleErrorCode } from '@rollhouse/rules';
+import type { Equipped, Slot } from './catalog';
+import type { PackStickerId } from './packs';
+import type { PowerId, PowerStock } from './powers';
 import type { TintId } from './tints';
 
 /** Room and message names shared by the server, the web client and the smoke test. */
@@ -98,6 +101,8 @@ export interface Seat {
   connected: boolean;
   /** Unique at the table. */
   tint: TintId;
+  /** What this player has on, shown to everyone at the table. Missing slots are the default look. */
+  equipped?: Equipped;
 }
 
 export interface Lobby {
@@ -152,6 +157,8 @@ export interface Snapshot {
   you: SessionUser;
   /** Once the game has finished and been paid: what everyone earned. */
   payout?: PayoutMessage;
+  /** The receiving player's own coins, items and goal. Never sent to anyone else. */
+  wallet?: WalletMessage;
 }
 
 /** Each accepted move, in order. index = its position in the move log. */
@@ -166,7 +173,13 @@ export interface MoveMessage {
 }
 
 export type ErrorCode =
-  RuleErrorCode | 'NOT_HOST' | 'NOT_SEATED' | 'STARTED' | 'NOT_STARTED' | 'BAD_INTENT';
+  | RuleErrorCode
+  | 'NOT_HOST'
+  | 'NOT_SEATED'
+  | 'STARTED'
+  | 'NOT_STARTED'
+  | 'BAD_INTENT'
+  | ShopErrorCode;
 
 export interface ErrorMessage {
   code: ErrorCode;
@@ -193,6 +206,67 @@ export interface PayoutMessage {
   balance: number | null;
 }
 
+/* ---------- The shop ---------- */
+
+/** Why a shop message was refused. */
+export type ShopErrorCode =
+  | 'SHOP_CLOSED'
+  | 'UNKNOWN_ITEM'
+  | 'NOT_AVAILABLE'
+  | 'ALREADY_OWNED'
+  | 'NOT_ENOUGH_COINS'
+  | 'NOT_OWNED'
+  | 'NO_POWER';
+
+/** Client → server: spend coins on an item or a sticker pack. The server prices it. */
+export const MSG_BUY = 'buy';
+export interface BuyIntent {
+  item: string;
+}
+
+/** Client → server: buy one super power (any number of times). The server prices it. */
+export const MSG_BUY_POWER = 'buyPower';
+export interface BuyPowerIntent {
+  power: PowerId;
+}
+
+/**
+ * Client → server: spend one owned super power. `extraTurn` needs nothing more;
+ * `unscratch` names the scratched box to reopen. Refused (and nothing spent)
+ * unless the move is legal right now.
+ */
+export const MSG_USE_POWER = 'usePower';
+export type UsePowerIntent =
+  { power: 'extraTurn' } | { power: 'unscratch'; card: number; box: Box };
+
+/** Client → server: wear an item (or take the slot's item off with `item: null`). Lobby only. */
+export const MSG_EQUIP = 'equip';
+export interface EquipIntent {
+  slot: Slot;
+  item: string | null;
+}
+
+/** Client → server: pin the item you are saving up for, or clear it with `item: null`. */
+export const MSG_GOAL = 'goal';
+export interface GoalIntent {
+  item: string | null;
+}
+
+/** Server → one player (every device of theirs): their coins, items and goal. */
+export const MSG_WALLET = 'wallet';
+export interface WalletMessage {
+  balance: number;
+  /** Ids of everything bought: cosmetics and sticker packs. */
+  owned: string[];
+  equipped: Equipped;
+  /** The pinned item, or null. */
+  goal: string | null;
+  /** Super powers in stock. A missing power means none. */
+  powers: PowerStock;
+  /** False where this player cannot spend (guests outside dev, or no database). */
+  canBuy: boolean;
+}
+
 /* ---------- Reactions ---------- */
 
 /**
@@ -210,10 +284,10 @@ export const STICKER_IDS = [
   'steamingGarbage',
   'stressed',
 ] as const;
-export type StickerId = (typeof STICKER_IDS)[number];
+/** A sticker anyone may send, or one from a sticker pack the sender owns. */
+export type StickerId = (typeof STICKER_IDS)[number] | PackStickerId;
 
-export const isSticker = (v: unknown): v is StickerId =>
-  (STICKER_IDS as readonly unknown[]).includes(v);
+/* `isSticker` lives in packs.ts: this file may only have type imports (see apps/server/src/protocolLoad.test.ts). */
 
 /** Client → server: send a sticker. */
 export const MSG_REACT = 'react';

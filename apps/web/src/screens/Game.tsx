@@ -19,6 +19,11 @@ import { type Lobby, MSG_HOLD, MSG_ROLL, MSG_SCORE } from '@rollhouse/shared';
 import { BrandBar } from '../Brand';
 import { Avatar } from '../Avatar';
 import { ReactionFloats, ReactionPicker } from '../Reactions';
+import { YatzyStage } from '../celebrations/yatzy/YatzyStage';
+import { devCosmetics } from '../cosmetics/devCosmetics';
+import { resolveEquipped } from '../cosmetics/look';
+import { useAvatarMoods } from '../cosmetics/avatars/useAvatarMoods';
+import { useParadeStage } from '../cosmetics/celebrations/useParadeStage';
 import { DiceTray, type RollEvent } from '../dice/DiceTray';
 import { tintOf, tintVars } from '../tint';
 import { CheckIcon, DieGlyph } from '../icons';
@@ -26,6 +31,9 @@ import { BOX_LABELS, BOX_POINTS } from '../labels';
 import { playBonus, playPop, playTurn, unlockAudio } from '../sound';
 import { DURATION, EASE_OUT, SPRING } from '../theme/motion';
 import { usePrefs } from '../theme/prefs';
+import { PowersBar } from '../powers/PowersBar';
+import { usablePowers } from '../powers/powersView';
+import { useWallet } from '../shop/WalletContext';
 import type { Table } from '../useTable';
 import { PAD_PANEL_ID, padTabId, PadTabs } from './PadTabs';
 
@@ -168,6 +176,10 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
   const rollsLeft = ROLLS_PER_TURN - turn.rolls;
   const canAct = seat !== null && active.includes(seat);
   const myTray = trayPlayer === seat && canAct;
+  const paradeStage = useParadeStage(game, lobby);
+  const wallet = useWallet();
+  const usable = usablePowers(game, seat, wallet);
+  const avatarMoods = useAvatarMoods(game);
 
   // Your turn starting (the first one too) gets a little chime and a pulse on your face.
   const myTurn = turns ? up === seat : canAct;
@@ -437,8 +449,8 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
                   ))}
                 </span>
               ) : null}
-              <ReactionPicker send={table.send} />
             </div>
+            <ReactionPicker send={table.send} />
 
             <DiceTray
               values={dice ?? [null, null, null, null, null]}
@@ -449,6 +461,7 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
               onSettled={onSettled}
               hue={tintOf(trayTint).hue}
               shake={myTray ? shake : null}
+              equipped={resolveEquipped(lobby.seats[trayPlayer]?.equipped, devCosmetics())}
             />
 
             <div className="tray-actions">
@@ -525,6 +538,12 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
                   </Swap>
                 ) : null}
               </AnimatePresence>
+              <PowersBar
+                wallet={wallet}
+                usable={usable}
+                cards={game.setup.cardsPerPlayer}
+                send={table.send}
+              />
               <p className="hint quiet">{hint || ' '}</p>
             </div>
             <ReactionFloats reactions={table.reactions} lobby={lobby} />
@@ -544,6 +563,7 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
               up={up}
               done={(s) => isPlayerDone(game, s)}
               pulses={pulses}
+              moods={avatarMoods}
             />
             <div id={PAD_PANEL_ID} role="tabpanel" aria-labelledby={padTabId(viewed)}>
               <h2 className="pad-title">{mine ? 'Your pad' : `${name(viewed)}'s pad`}</h2>
@@ -698,6 +718,13 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
           </section>
         </div>
       </main>
+      <YatzyStage
+        game={game}
+        name={name}
+        reduced={reducedMotion}
+        parade={paradeStage.parade}
+        endParade={paradeStage.endParade}
+      />
     </>
   );
 }
