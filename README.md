@@ -132,7 +132,7 @@ Discord `instanceId`. Nothing is saved before the host starts, and spectators ar
   returns; players reclaim their seat by Discord user id, and anyone else who arrives is a
   spectator, exactly as after a dropped connection.
 - **Resume window**: a game not played for 7 days (`RESUME_WINDOW_MS`, in
-  `apps/server/src/rooms/TableRoom.ts`) is not resumed and is deleted. This also applies when a
+  `apps/server/src/rooms/persistence.ts`) is not resumed and is deleted. This also applies when a
   table closed because it sat empty for 15 minutes: coming back within the window resumes it.
 - **Finished games**, including one the host ended early, are deleted, not resumed: after a
   restart you see a fresh lobby. A saved game that cannot be replayed (damaged rows, a move the
