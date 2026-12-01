@@ -8,11 +8,8 @@ import {
   createGame,
   type GameSetup,
   type GameState,
-  MAX_CARDS,
   MAX_PLAYERS,
-  MIN_CARDS,
   type Move,
-  replay,
   ROLLS_PER_TURN,
   tryMove,
 } from '@rollhouse/rules';
@@ -52,7 +49,6 @@ import {
   MSG_GOAL,
   MSG_NUDGE,
   MSG_NUDGED,
-  type NudgedMessage,
   NUDGE_AFTER_MS,
   NUDGE_COOLDOWN_MS,
   MSG_REACT,
@@ -65,30 +61,30 @@ import {
   type SessionUser,
   type ShopEntry,
   type Snapshot,
-  type WalletMessage,
 } from '@rollhouse/shared';
 import {
-  appendMove,
   buyItem,
   buyPower,
-  deleteGame,
-  loadGame,
-  purgeGames,
-  saveGame,
   spendPower,
   equipItem,
   getBalance,
   getEquipped,
-  getWallet,
   ownsItem,
   type PayoutRow,
   payOut,
   pinGoal,
-  type SavedGame,
   type ShopResult,
 } from '../db';
 import { rollDice } from '../dice';
 import { verifySession } from '../session';
+import { IdleClocks, Nudges } from './nudges';
+import { GameStore } from './persistence';
+import { isObject, mergeSettings, shuffle } from './settings';
+import { canShop, loadEquipped, walletFor } from './wallet';
+
+// The settings merge and the resume window live in their own modules; tests and the app import them from here.
+export { mergeSettings } from './settings';
+export { RESUME_WINDOW_MS } from './persistence';
 
 export interface TableConfig {
   sessionSecret: string;
@@ -113,12 +109,6 @@ export interface TableConfig {
 
 export const EMPTY_TIMEOUT_MS = 15 * 60 * 1000;
 export const RECONNECT_SECONDS = 30;
-/**
- * How long a started game waits, after its last move, to be picked up again after a restart
- * (or after its table closed empty). Long, because "Everyone at once" games may span days.
- */
-export const RESUME_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-
 /** A user at the table: a seat, or a spectator. One user may have several devices connected. */
 interface Member {
   user: SessionUser;
@@ -127,55 +117,6 @@ interface Member {
   tint: TintId;
   /** What this player has on. Read from the database when they sit down. */
   equipped: Equipped;
-}
-
-const isObject = (m: unknown): m is Record<string, unknown> =>
-  typeof m === 'object' && m !== null && !Array.isArray(m);
-
-/** Unbiased shuffle with the same secure source as the dice. */
-function shuffle<T>(items: readonly T[]): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = randomInt(0, i + 1);
-    [out[i], out[j]] = [out[j]!, out[i]!];
-  }
-  return out;
-}
-
-/** Applies a settings intent, or returns null if any field is invalid. */
-export function mergeSettings(current: LobbySettings, intent: unknown): LobbySettings | null {
-  if (!isObject(intent)) return null;
-  const next = { ...current };
-  for (const [key, value] of Object.entries(intent)) {
-    switch (key) {
-      case 'cardsPerPlayer':
-        if (
-          typeof value !== 'number' ||
-          !Number.isInteger(value) ||
-          value < MIN_CARDS ||
-          value > MAX_CARDS
-        ) {
-          return null;
-        }
-        next.cardsPerPlayer = value;
-        break;
-      case 'playStyle':
-        if (value !== 'turns' && value !== 'together') return null;
-        next.playStyle = value;
-        break;
-      case 'multipliers':
-        if (typeof value !== 'boolean') return null;
-        next.multipliers = value;
-        break;
-      case 'turnOrder':
-        if (value !== 'fixed' && value !== 'random') return null;
-        next.turnOrder = value;
-        break;
-      default:
-        return null;
-    }
-  }
-  return next;
 }
 
 /**
@@ -210,23 +151,18 @@ export function createTableRoom(cfg: TableConfig) {
     /** When each user last sent a sticker, for the cooldown. */
     private lastReaction = new Map<string, number>();
     private reactions = 0;
-    /** When each seat last moved, or (Take turns) when their turn began. For nudges. */
-    private idleSince = new Map<number, number>();
-    /** Last nudge sent by, and last nudge received by, each user id. */
-    private lastNudgeBy = new Map<string, number>();
-    private lastNudgeTo = new Map<string, number>();
-    private nudges = 0;
-    /** The Discord instance this table is for: the key of its saved game. */
-    private instanceId = '';
-    /** False after a failed save, so the next one rewrites the whole game, not just one move. */
-    private saved = true;
+    /** How long each seat has sat on its turn. For nudges and skips. */
+    private idle = new IdleClocks();
+    private nudges = new Nudges();
+    /** This table's saved game, so a restart does not lose it. Made in `onCreate`, with the instance. */
+    private store!: GameStore;
 
     override onCreate(options: Partial<JoinOptions>) {
       const id = options?.instanceId;
       if (typeof id !== 'string' || id.length === 0 || id.length > 128) {
         throw new ServerError(400, 'missing instanceId');
       }
-      this.instanceId = id;
+      this.store = new GameStore(cfg.db, id);
       this.restore();
       this.armEmptyTimer();
     }
@@ -249,7 +185,7 @@ export function createTableRoom(cfg: TableConfig) {
             this.seats.map((s) => s.tint),
             isTint(options?.tint) ? options.tint : null,
           );
-          member = { user, sessions: new Set(), tint, equipped: this.loadEquipped(user.id) };
+          member = { user, sessions: new Set(), tint, equipped: loadEquipped(cfg, user.id) };
           this.seats.push(member);
           if (!this.hostId) this.hostId = user.id;
         } else {
@@ -259,7 +195,7 @@ export function createTableRoom(cfg: TableConfig) {
               user,
               sessions: new Set(),
               tint: assignTint([]),
-              equipped: this.loadEquipped(user.id),
+              equipped: loadEquipped(cfg, user.id),
             };
             this.spectators.push(member);
           }
@@ -339,9 +275,7 @@ export function createTableRoom(cfg: TableConfig) {
         this.game = createGame(setup);
         this.setup = setup;
         this.gameId = randomUUID();
-        this.idleSince.clear();
-        const started = Date.now();
-        for (const p of activePlayers(this.game)) this.idleSince.set(p, started);
+        this.idle.reset(activePlayers(this.game), Date.now());
         this.save(false);
         for (const c of this.clients) this.sendSnapshot(c);
       },
@@ -447,28 +381,20 @@ export function createTableRoom(cfg: TableConfig) {
       [MSG_NUDGE]: (client: Client) => {
         const seat = this.seatOf(client);
         if (seat === null) return;
-        const game = this.game!;
         const now = Date.now();
-        const after = cfg.nudgeAfterMs ?? NUDGE_AFTER_MS;
-        const cooldown = cfg.nudgeCooldownMs ?? NUDGE_COOLDOWN_MS;
-        const targets = activePlayers(game).filter((p) => p !== seat);
-        if (targets.length === 0) return;
-        const senderId = this.seats[seat]!.user.id;
-        if (now - (this.lastNudgeBy.get(senderId) ?? -Infinity) < cooldown) return;
-        const ready = targets.filter((p) => now - (this.idleSince.get(p) ?? now) >= after);
-        if (ready.length === 0) {
+        const targets = activePlayers(this.game!)
+          .filter((p) => p !== seat)
+          .map((p) => ({ userId: this.seats[p]!.user.id, idleMs: this.idle.idleFor(p, now) }));
+        const sent = this.nudges.send(
+          this.seats[seat]!.user.id,
+          targets,
+          now,
+          cfg.nudgeAfterMs ?? NUDGE_AFTER_MS,
+          cfg.nudgeCooldownMs ?? NUDGE_COOLDOWN_MS,
+        );
+        if (sent === 'too-soon')
           return this.sendError(client, 'TOO_SOON', 'give them a little longer');
-        }
-        let sent = false;
-        for (const p of ready) {
-          const toUserId = this.seats[p]!.user.id;
-          if (now - (this.lastNudgeTo.get(toUserId) ?? -Infinity) < cooldown) continue;
-          this.lastNudgeTo.set(toUserId, now);
-          const body: NudgedMessage = { id: ++this.nudges, fromUserId: senderId, toUserId };
-          this.broadcast(MSG_NUDGED, body);
-          sent = true;
-        }
-        if (sent) this.lastNudgeBy.set(senderId, now);
+        for (const body of sent) this.broadcast(MSG_NUDGED, body);
       },
 
       [MSG_UNDO]: (client: Client) => {
@@ -494,8 +420,7 @@ export function createTableRoom(cfg: TableConfig) {
         if (target === seat) return this.sendError(client, 'BAD_INTENT', 'that is your own turn');
         const now = Date.now();
         const away = this.seats[target]!.sessions.size === 0;
-        const idle =
-          now - (this.idleSince.get(target) ?? now) >= (cfg.nudgeAfterMs ?? NUDGE_AFTER_MS);
+        const idle = this.idle.idleFor(target, now) >= (cfg.nudgeAfterMs ?? NUDGE_AFTER_MS);
         if (!away && !idle) return this.sendError(client, 'TOO_SOON', 'give them a little longer');
         this.apply(client, move);
       },
@@ -531,40 +456,10 @@ export function createTableRoom(cfg: TableConfig) {
       return { seats: this.settled!, balance: this.balances.get(id) ?? null };
     }
 
-    /** Whether this player may spend coins here: guests only where guest payouts are on. */
-    private canShop(userId: string): boolean {
-      return cfg.db !== null && (!isGuestId(userId) || cfg.guestPayouts);
-    }
-
-    private loadEquipped(userId: string): Equipped {
-      if (!cfg.db || !this.canShop(userId)) return {};
-      try {
-        return getEquipped(cfg.db, userId);
-      } catch (err) {
-        console.error(`could not read what ${userId} has on`, err);
-        return {};
-      }
-    }
-
-    /**
-     * One player's own account, as they see it. Never sent to anyone else. If the
-     * database cannot be read the table still works: the shop just shows closed.
-     */
-    private walletFor(userId: string): WalletMessage {
-      const empty = { balance: 0, owned: [], equipped: {}, goal: null, powers: {} };
-      if (!cfg.db || !this.canShop(userId)) return { ...empty, canBuy: false };
-      try {
-        return { ...getWallet(cfg.db, userId), canBuy: true };
-      } catch (err) {
-        console.error(`could not read the wallet of ${userId}`, err);
-        return { ...empty, canBuy: false };
-      }
-    }
-
     /** Sends a player's wallet to every device of theirs at this table. */
     private pushWallet(userId: string) {
       for (const c of this.clients) {
-        if ((c.auth as SessionUser).id === userId) c.send(MSG_WALLET, this.walletFor(userId));
+        if ((c.auth as SessionUser).id === userId) c.send(MSG_WALLET, walletFor(cfg, userId));
       }
     }
 
@@ -574,7 +469,7 @@ export function createTableRoom(cfg: TableConfig) {
       if (!member) return;
       const { id } = member.user;
       try {
-        if (!this.canShop(id)) {
+        if (!canShop(cfg, id)) {
           this.sendError(client, 'SHOP_CLOSED', 'the shop is not open for you here');
         } else {
           const result = act(id, member);
@@ -600,7 +495,7 @@ export function createTableRoom(cfg: TableConfig) {
         return this.sendError(client, 'BAD_INTENT', 'which power?');
       }
       const { id } = this.seats[seat]!.user;
-      if (!this.canShop(id)) {
+      if (!canShop(cfg, id)) {
         return this.sendError(client, 'SHOP_CLOSED', 'you have no powers here');
       }
       const power = intent['power'];
@@ -635,7 +530,7 @@ export function createTableRoom(cfg: TableConfig) {
         sha: cfg.sha,
         you: client.auth as SessionUser,
         ...(this.settled ? { payout: this.payoutFor(client) } : {}),
-        wallet: this.walletFor((client.auth as SessionUser).id),
+        wallet: walletFor(cfg, (client.auth as SessionUser).id),
       };
       client.send(MSG_SNAPSHOT, body);
     }
@@ -704,10 +599,11 @@ export function createTableRoom(cfg: TableConfig) {
       this.game = result.state;
       this.moves.push(move);
       // The mover is no longer idle, and in Take turns the next player's turn just began.
-      const moved = Date.now();
-      this.idleSince.set(move.player, moved);
-      for (const p of activePlayers(this.game))
-        if (!before.includes(p)) this.idleSince.set(p, moved);
+      this.idle.moved(
+        move.player,
+        activePlayers(this.game).filter((p) => !before.includes(p)),
+        Date.now(),
+      );
       this.save(true);
       const message: MoveMessage = { index: this.moves.length - 1, move };
       // Which recorded tumble to play. Drawn after the dice, and only for looks.
@@ -715,116 +611,44 @@ export function createTableRoom(cfg: TableConfig) {
       this.broadcast(MSG_MOVE, message);
       if (this.game.finished) {
         this.settlePayout();
-        this.forget();
+        this.store.forget();
       }
     }
 
-    /**
-     * Saves the started game so a restart does not lose it: the whole game when it starts (or
-     * after a failed save), then one row per move. Like `settlePayout`, the database may fail
-     * and play carries on: the failure is logged and the next save tries a full rewrite. Games
-     * where every seat is a guest are not saved: guests get a new id each login, so nobody
-     * could ever take those seats back.
-     */
     private save(justTheLastMove: boolean) {
-      if (!cfg.db || !this.setup || this.seats.every((s) => isGuestId(s.user.id))) return;
-      try {
-        const last = this.moves.length - 1;
-        if (justTheLastMove && this.saved) {
-          appendMove(cfg.db, this.instanceId, last, this.moves[last]!);
-        } else {
-          saveGame(cfg.db, {
-            instanceId: this.instanceId,
-            gameId: this.gameId,
-            setup: this.setup,
-            seats: this.seats,
-            hostId: this.hostId,
-            moves: this.moves,
-          });
-        }
-        this.saved = true;
-      } catch (err) {
-        this.saved = false;
-        console.error(`could not save game ${this.gameId}`, err);
-      }
-    }
-
-    /** Drops the saved game: it has finished, or it could not be restored. */
-    private forget() {
-      if (!cfg.db) return;
-      try {
-        deleteGame(cfg.db, this.instanceId);
-      } catch (err) {
-        console.error(`could not delete the saved game of ${this.instanceId}`, err);
-      }
+      this.store.save(
+        {
+          gameId: this.gameId,
+          setup: this.setup!,
+          seats: this.seats,
+          hostId: this.hostId,
+          moves: this.moves,
+        },
+        justTheLastMove,
+      );
     }
 
     /**
-     * Brings back this instance's unfinished game after a restart. Games not played for
-     * `RESUME_WINDOW_MS` are purged first. Anything wrong with what was saved is logged and
-     * discarded, and the table starts as a fresh lobby.
+     * Brings back this instance's unfinished game after a restart. Seats come back with no one
+     * in them; their players reclaim them by user id when they rejoin, as after a dropped
+     * connection. The idle clocks (for nudges) start from now, not from the last move.
      */
     private restore() {
-      if (!cfg.db) return;
-      try {
-        purgeGames(cfg.db, new Date(Date.now() - RESUME_WINDOW_MS));
-      } catch (err) {
-        console.error('could not purge old saved games', err);
-      }
-      try {
-        const saved = loadGame(cfg.db, this.instanceId);
-        if (saved && !this.adopt(saved)) this.forget();
-      } catch (err) {
-        console.error(`could not restore the saved game of ${this.instanceId}`, err);
-        this.forget();
-      }
-    }
-
-    /**
-     * Takes a saved game as this table's own, checking it first: the rules engine must accept
-     * the setup and replay every move. Throws on anything malformed. Returns false for a game
-     * that had already finished, which is not brought back. Seats come back with no one in
-     * them; their players reclaim them by user id when they rejoin, as after a dropped
-     * connection. The idle clocks (for nudges) start from now, not from the last move.
-     * A game that was ended early counts as finished too, so it is not brought back either.
-     */
-    private adopt(saved: SavedGame): boolean {
-      const setup = saved.setup as GameSetup;
-      const rows: unknown[] = Array.isArray(saved.seats) ? saved.seats : [];
-      const seats: Member[] = rows.map((row) => {
-        const r = isObject(row) ? row : {};
-        const { id, name, avatar, tint } = r;
-        if (typeof id !== 'string' || typeof name !== 'string' || !isTint(tint)) {
-          throw new Error('a saved seat is malformed');
-        }
-        const user: SessionUser = { id, name, avatar: typeof avatar === 'string' ? avatar : null };
-        return { user, sessions: new Set(), tint, equipped: this.loadEquipped(id) };
-      });
-      const game = replay(setup, saved.moves as Move[]);
-      if (
-        seats.length !== setup.players ||
-        new Set(seats.map((s) => s.user.id)).size !== seats.length ||
-        !seats.some((s) => s.user.id === saved.hostId)
-      ) {
-        throw new Error('the saved seats do not fit the game');
-      }
-      if (game.finished) return false;
-      this.setup = setup;
-      this.game = game;
-      this.moves = saved.moves as Move[];
+      const saved = this.store.restore();
+      if (!saved) return;
+      this.setup = saved.setup;
+      this.game = saved.game;
+      this.moves = saved.moves;
       this.gameId = saved.gameId;
       this.hostId = saved.hostId;
-      this.seats = seats;
-      this.idleSince.clear();
-      const now = Date.now();
-      for (const p of activePlayers(game)) this.idleSince.set(p, now);
-      this.settings = {
-        cardsPerPlayer: setup.cardsPerPlayer,
-        playStyle: setup.playStyle,
-        multipliers: setup.multipliers,
-        turnOrder: setup.turnOrder.every((seat, i) => seat === i) ? 'fixed' : 'random',
-      };
-      return true;
+      this.seats = saved.seats.map(({ user, tint }) => ({
+        user,
+        sessions: new Set(),
+        tint,
+        equipped: loadEquipped(cfg, user.id),
+      }));
+      this.settings = saved.settings;
+      this.idle.reset(activePlayers(saved.game), Date.now());
     }
 
     /**
