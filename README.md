@@ -61,6 +61,17 @@ manifests/       kustomize base + staging/prod overlays
 
 Fair dice: ESLint bans `Math.random` in `apps/server` and `packages/rules`.
 
+## Stalled games
+
+Once a game starts, a seat stays held for its player, so someone who closes Discord can block
+everyone in Take turns. Any player can nudge whoever is up after 30 seconds. The host can do more:
+**Skip** the turn of the player who is up (shown once they are away, or as idle as a nudge
+requires), which ends their turn without scoring and moves on, and their boxes stay open for later;
+or **End game** (a quiet link under the dice, with a second tap to confirm), which finishes the game
+with the scores as they stand and pays no coins. Both are ordinary moves in the move log (`skip`
+and `end` in `packages/rules`), so they replay like any other, and the server only accepts them
+from the host (`MSG_SKIP`, `MSG_END`).
+
 ## Coins
 
 Players earn coins by finishing games, and more by winning. The server pays once, when the last
@@ -75,7 +86,8 @@ five thirds.
 | Score a Yatzy (once per game)       | +3                  |
 | A game played alone, finished       | 1, and nothing else |
 
-Only finished games pay, to seated players only. Guests earn coins only where `GUEST_LOGIN` is on
+Only finished games pay, to seated players only. A game the host ends early pays nothing, to
+anyone: it is flagged `abandoned`, and `computePayouts` returns no rows for it. Guests earn coins only where `GUEST_LOGIN` is on
 (local dev and e2e). Coins are recorded in the `wallets` and `payouts` tables of the game database
 (`apps/server/src/db.ts`); the amounts live in `packages/rules/src/payout.ts`. The balance table is
 `wallets`, not `players`: an earlier version of coins was reverted and may have left a differently
