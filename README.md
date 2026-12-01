@@ -11,7 +11,8 @@ die away from a Yatzy. It's played as a Discord Activity. Each player fills 1 to
 scorecards at once. The server rolls every die (`crypto.randomInt`), and clients only send
 intents.
 
-> Status: milestone 1 (repo and pipeline). The app is a hello-world server and a placeholder page.
+> Status: playable. The whole game works (scorecards, coins, the shop, super powers, reactions and
+> nudges); the sections below say how each part works.
 
 ## Quick start
 
@@ -37,7 +38,7 @@ exists on the dev server, or in a build made with `VITE_LAB=1`.
 | `task lint`      | ESLint and Prettier check                               |
 | `task format`    | Auto-fix lint and formatting                            |
 | `task typecheck` | `tsc` across all packages                               |
-| `task test`      | Vitest, with coverage on the rules engine               |
+| `task test`      | Vitest, with coverage floors on the rules and server    |
 | `task build`     | Production build of client and server                   |
 | `task e2e`       | Playwright (Chromium) against the build                 |
 | `task smoke`     | Post-deploy check: `/health` SHA, then a game WebSocket |
@@ -52,7 +53,7 @@ land; `TUNE='{"gravity":-90}' task tumbles` tries other physics settings.
 ```
 apps/server      Node + Colyseus: /health, game rooms, serves the built client
 apps/web         React + Vite client
-packages/rules   Pure rules reducer (milestone 2)
+packages/rules   Pure rules reducer: scoring, turns and payouts (no randomness)
 packages/shared  Brand name, protocol names, shared types
 e2e/             Playwright tests and the deploy smoke test
 docker/          The single production image (server + client), uid/gid 1000
