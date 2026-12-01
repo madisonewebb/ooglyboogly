@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Client, type Room } from '@colyseus/sdk';
+import { Client, CloseCode, ErrorCode, type Room } from '@colyseus/sdk';
 import { type GameState, type Move, replay } from '@rollhouse/rules';
 import {
   type ErrorMessage,
@@ -96,6 +96,107 @@ function reloadIfStale(serverSha: string) {
   location.reload();
 }
 
+/** Pauses before each automatic rejoin after an unexpected close; running out gives up. */
+export const REJOIN_DELAYS_MS: readonly number[] = [1000, 2000, 4000, 8000, 8000, 8000];
+
+/** A rejoined connection that lasts this long is healthy again: the next close starts afresh. */
+export const STABLE_MS = 10_000;
+
+/**
+ * Whether a close is worth rejoining after. Not one that was meant: ours, or the
+ * server's on purpose (consented), or the server dropping us over an error.
+ * A server shutdown, a lost connection and the SDK giving up on reconnecting are.
+ */
+export function canRejoinAfter(code: number): boolean {
+  return code !== CloseCode.CONSENTED && code !== CloseCode.WITH_ERROR;
+}
+
+/**
+ * A join the server refused for who we are or what we asked (401 "sign in
+ * again", any 4xx, Colyseus auth and application errors): trying again cannot
+ * help. A network error or a proxy 5xx while the server restarts can.
+ */
+export function isRejection(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  if (typeof code !== 'number') return false;
+  return (
+    (code >= 400 && code < 500) ||
+    code === ErrorCode.AUTH_FAILED ||
+    code === ErrorCode.APPLICATION_ERROR
+  );
+}
+
+/** What keepTable needs of a joined room. */
+export interface LinkedRoom {
+  onLeave(listener: (code: number, reason?: string) => void): unknown;
+  leave(): unknown;
+}
+
+export interface TableLink<R extends LinkedRoom> {
+  join(): Promise<R>;
+  /** Wires up a freshly joined room (messages, drops). Called again for every rejoin. */
+  attach(room: R): void;
+  setConnection(connection: Connection): void;
+  /** Gives up: nothing more is tried until the player presses Rejoin. */
+  lose(where: string, message: string): void;
+  /** Pauses before each rejoin attempt; defaults to REJOIN_DELAYS_MS. */
+  delaysMs?: readonly number[];
+}
+
+/**
+ * Joins the table and keeps it joined. After an unexpected close it shows
+ * `reconnecting` and rejoins with backoff, and gives up (one `lose`) when the
+ * attempts run out or the server refuses the join. A first join that fails is
+ * lost at once. The returned function cancels everything still pending.
+ */
+export function keepTable<R extends LinkedRoom>(link: TableLink<R>): () => void {
+  const delays = link.delaysMs ?? REJOIN_DELAYS_MS;
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  /** `used` is how many rejoin attempts it took to get here (0 for the first join). */
+  const connect = async (used = 0) => {
+    const room = await link.join();
+    if (stopped) return void room.leave();
+    const joinedAt = Date.now();
+    link.attach(room);
+    link.setConnection('open');
+    room.onLeave((code, reason) => {
+      if (stopped) return;
+      const why = `closed with code ${code}${reason ? `: ${reason}` : ''}`;
+      if (!canRejoinAfter(code)) return link.lose('table left', why);
+      link.setConnection('reconnecting');
+      // A connection that drops again at once does not earn fresh attempts, so a
+      // server that accepts every join and then closes it cannot keep us looping.
+      rejoin(Date.now() - joinedAt >= STABLE_MS ? 0 : used, why);
+    });
+  };
+
+  /** Waits delays[tried], then joins again; `tried` rejoin attempts are used up so far. */
+  const rejoin = (tried: number, why: string, lastError = 'it closed again') => {
+    if (tried >= delays.length) {
+      return link.lose('table left', `${why}; could not rejoin: ${lastError}`);
+    }
+    timer = setTimeout(() => {
+      connect(tried + 1).catch((err: unknown) => {
+        if (stopped) return;
+        if (isRejection(err)) return link.lose('table left', `${why}; ${errorText(err)}`);
+        rejoin(tried + 1, why, errorText(err));
+      });
+    }, delays[tried]);
+  };
+
+  connect().catch((err: unknown) => {
+    if (stopped) return;
+    console.error('could not join the table', err);
+    link.lose('table join', errorText(err));
+  });
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
+}
+
 export function useTable(auth: Auth): Table {
   const [connection, setConnection] = useState<Connection>('connecting');
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -112,11 +213,9 @@ export function useTable(auth: Auth): Table {
   const roomRef = useRef<Room | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
     setConnection('connecting');
     setLostReason(null);
     const lose = (where: string, message: string) => {
-      if (cancelled) return;
       setConnection('lost');
       setLostReason(message);
       reportError(where, message);
@@ -126,12 +225,13 @@ export function useTable(auth: Auth): Table {
       session: auth.session,
       ...loadTint(),
     };
-    tableClient(endpoint())
-      .joinOrCreate(TABLE_ROOM, options)
-      .then((room) => {
-        if (cancelled) return void room.leave();
+    // Keeps the table joined, rejoining by itself after an unexpected close (a server restart).
+    const stop = keepTable({
+      join: () => tableClient(endpoint()).joinOrCreate(TABLE_ROOM, options),
+      setConnection,
+      lose,
+      attach: (room) => {
         roomRef.current = room;
-        setConnection('open');
         room.onMessage(MSG_SNAPSHOT, (s: Snapshot) => {
           reloadIfStale(s.sha);
           setSnapshot(s);
@@ -165,16 +265,10 @@ export function useTable(auth: Auth): Table {
         room.onMessage(MSG_ERROR, (e: ErrorMessage) => setError(e));
         room.onDrop(() => setConnection('reconnecting'));
         room.onReconnect(() => setConnection('open'));
-        room.onLeave((code, reason) => {
-          lose('table left', `closed with code ${code}${reason ? `: ${reason}` : ''}`);
-        });
-      })
-      .catch((err: unknown) => {
-        console.error('could not join the table', err);
-        lose('table join', errorText(err));
-      });
+      },
+    });
     return () => {
-      cancelled = true;
+      stop();
       void roomRef.current?.leave();
       roomRef.current = null;
     };
