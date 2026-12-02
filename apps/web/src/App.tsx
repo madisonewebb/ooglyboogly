@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useLayoutEffect, useState } from 'react';
 import { type AppConfig, BRAND_NAME } from '@rollhouse/shared';
 import { type Auth, getConfig, guestSignIn } from './api';
 import { BrandBar, Welcome } from './Brand';
@@ -128,6 +128,12 @@ function Centered({ children }: { children: ReactNode }) {
 
 /** A whole screen arriving: lobby, game or results. */
 function Screen({ children }: { children: ReactNode }) {
+  // Each screen starts at its top. A phone scrolls down the lobby to press Start, and would
+  // otherwise arrive at the table that far down, past the dice.
+  useLayoutEffect(() => {
+    // In braces: newer browsers return a promise here, which React would call as a cleanup.
+    scrollTo(0, 0);
+  }, []);
   return (
     <motion.div className="screen-frame" {...SCREEN}>
       {children}

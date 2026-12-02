@@ -35,6 +35,13 @@
   --dur: 220ms;
   --dur-slow: 380ms;
 
+  /* What a phone's notch and Discord's own buttons cover. Discord sets its variables inside
+     an Activity; env() covers a plain mobile browser. */
+  --safe-top: var(--discord-safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --safe-right: var(--discord-safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --safe-bottom: var(--discord-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --safe-left: var(--discord-safe-area-inset-left, env(safe-area-inset-left, 0px));
+
   --shadow-sm:
     0 1px 2px color-mix(in srgb, var(--shadow) 10%, transparent),
     0 3px 10px -2px color-mix(in srgb, var(--shadow) 8%, transparent);
@@ -68,6 +75,7 @@ body {
 body {
   margin: 0;
   min-height: 100dvh;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
@@ -367,8 +375,8 @@ input:not([type]):focus {
 
 .corner {
   position: absolute;
-  top: 0.6rem;
-  right: 0.75rem;
+  top: calc(0.6rem + var(--safe-top));
+  right: calc(0.75rem + var(--safe-right));
   z-index: 20;
   display: flex;
   gap: 0.4rem;
@@ -383,7 +391,7 @@ input:not([type]):focus {
 
 /* At the table they sit inside the band: smaller, and centred in its height. */
 body:has(.topbar) .corner {
-  top: 0.45rem;
+  top: calc(0.45rem + var(--safe-top));
 }
 
 body:has(.topbar) .corner .icon {
@@ -434,7 +442,7 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
 }
 
 .centered {
-  min-height: calc(100dvh - 3.4rem);
+  min-height: calc(100dvh - 3.4rem - var(--safe-top) - var(--safe-bottom));
   justify-content: center;
   align-items: center;
   text-align: center;
@@ -447,7 +455,7 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
 
 .banner {
   position: fixed;
-  top: 0.7rem;
+  top: calc(0.7rem + var(--safe-top));
   left: 50%;
   translate: -50% 0;
   z-index: 30;
@@ -889,9 +897,9 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   padding: 0 9.9rem 0 0.75rem;
   background: var(--band);
   color: var(--on-band);
-  /* Bleeds to the window's edges. */
+  /* Bleeds to the window's side edges, and up behind a notch. */
   box-shadow: 0 0 0 100vmax var(--band);
-  clip-path: inset(0 -100vmax);
+  clip-path: inset(calc(-1 * var(--safe-top)) -100vmax 0);
 }
 
 /* The wordmark art in the band, its glow fading into the plum. */
@@ -1109,7 +1117,13 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
  */
 @media (max-width: 30rem) {
   .dice-stage {
-    width: min(100%, max(14rem, calc((100dvh - 22rem) * var(--stage-aspect))));
+    width: min(
+      100%,
+      max(
+        14rem,
+        calc((100dvh - 22rem - var(--safe-top) - var(--safe-bottom)) * var(--stage-aspect))
+      )
+    );
     margin-inline: auto;
   }
 }
@@ -1672,7 +1686,7 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
 @media (min-width: 52.01rem) {
   .screen.game {
     /* The band takes its 3.4rem; the table fills the rest of the window. */
-    height: calc(100dvh - 3.4rem);
+    height: calc(100dvh - 3.4rem - var(--safe-top) - var(--safe-bottom));
   }
 
   .table-layout {
