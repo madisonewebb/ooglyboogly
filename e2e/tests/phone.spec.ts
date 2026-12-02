@@ -23,9 +23,12 @@ for (const size of [
     await expect(page.getByRole('table')).toBeVisible();
 
     const roll = page.getByRole('button', { name: /^Roll \(/ });
-    // Ready to roll, nothing scrolled: the button is wholly inside the window.
+    // Arriving from further down the lobby, the table starts at its top, and Roll is wholly
+    // inside the window.
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
     const box = await roll.boundingBox();
     expect(box).not.toBeNull();
+    expect(box!.y).toBeGreaterThanOrEqual(0);
     expect(box!.y + box!.height).toBeLessThanOrEqual(size.height);
 
     await roll.click();
@@ -49,3 +52,39 @@ for (const size of [
     await context.close();
   });
 }
+
+test('under a notch and Discord’s own buttons, nothing at the table is covered', async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await sitDown(page, `e2e-${randomUUID()}`, 'Madi');
+  await page.getByRole('button', { name: '1', exact: true }).click();
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await expect(page.getByRole('table')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+
+  // The variables Discord sets inside an Activity on a phone.
+  await page.evaluate(() => {
+    const style = document.documentElement.style;
+    style.setProperty('--discord-safe-area-inset-top', '90px');
+    style.setProperty('--discord-safe-area-inset-bottom', '34px');
+  });
+  const top = await page.locator('.corner').boundingBox();
+  const band = await page.locator('.topbar').boundingBox();
+  expect(top!.y).toBeGreaterThanOrEqual(90);
+  expect(band!.y).toBeGreaterThanOrEqual(90);
+  const roll = page.getByRole('button', { name: /^Roll \(/ });
+  await expect
+    .poll(async () => {
+      const box = await roll.boundingBox();
+      return box!.y + box!.height;
+    })
+    .toBeLessThanOrEqual(844 - 34);
+  await context.close();
+});
