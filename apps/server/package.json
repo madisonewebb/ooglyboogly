@@ -19,7 +19,7 @@
     "@rollhouse/rules": "workspace:*",
     "@rollhouse/shared": "workspace:*",
     "@types/express": "^5.0.6",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
     "tsx": "4.23.15"
   }
