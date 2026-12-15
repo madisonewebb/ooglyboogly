@@ -29,6 +29,15 @@ describe('GhostParade', () => {
     expect(html).toContain('class="parade still"');
   });
 
+  it('says it is the cat parade, and marches the cat strip, for that celebration', () => {
+    const html = renderToString(
+      <GhostParade id={4} name="Mom" celebration="catParade" reduced={false} onDone={noop} />,
+    );
+    expect(html).toContain('Yatzy! Mom&#x27;s cat parade marches by.');
+    expect(html).toContain('class="parade-strip"');
+    expect(html).not.toContain('parade-ghost');
+  });
+
   it('slides one strip when real art exists', () => {
     const html = renderToString(
       <GhostParade id={3} name="Mom" reduced={false} onDone={noop} art="/art/parade.webp" />,

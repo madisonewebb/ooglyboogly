@@ -27,12 +27,27 @@ describe('YatzyStage', () => {
         game={game}
         name={name}
         reduced={false}
-        parade={{ player: 1, id: 3 }}
+        parade={{ player: 1, id: 3, celebration: 'ghostParade' }}
         endParade={noop}
       />,
     );
     expect(html).toContain('data-testid="ghost-parade"');
     expect(html).toContain('Sam&#x27;s ghost parade');
     expect(html).not.toContain('yatzy-celebration');
+  });
+
+  it('plays the Cat Parade for a roller who wears it', () => {
+    const html = renderToString(
+      <YatzyStage
+        game={game}
+        name={name}
+        reduced={false}
+        parade={{ player: 1, id: 4, celebration: 'catParade' }}
+        endParade={noop}
+      />,
+    );
+    expect(html).toContain('data-parade="catParade"');
+    expect(html).toContain('Sam&#x27;s cat parade');
+    expect(html).toContain('class="parade-strip"');
   });
 });

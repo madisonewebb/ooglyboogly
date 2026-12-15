@@ -240,12 +240,12 @@ A plum-and-lavender palette with a single pink accent, and eight player tints th
 **Character:** A rounded, friendly geometric face for names and big moments over a legibility-first sans that carries every label, number and control.
 
 ### Hierarchy
-- **Display** (Fredoka 700, clamp(2.3rem, 8.5vw, 3.4rem), 1.05): the wordmark on the brand plate and the winner's name (clamp(2.4rem, 6vw, 3.4rem)). The Yatzy word over the tray is the largest use (4.2rem).
+- **Display** (Fredoka 700, clamp(2.3rem, 8.5vw, 3.4rem), 1.05): the wordmark on the brand plate. The winner's headline on the results card runs clamp(2.1rem, 9cqi, 2.8rem). The Yatzy word over the tray is the largest use (4.2rem).
 - **Headline** (Fredoka 700, clamp(1.9rem, 2.8vw, 2.6rem), 1.15, -0.02em): whose turn it is; on your own turn it grows to clamp(2.2rem, 3.4vw, 3.2rem).
-- **Title** (Fredoka 700, 1.45rem, 1.2): lobby section heads and the top standing's name (1.6rem). The small wordmark on the table band is 1.6rem.
+- **Title** (Fredoka 700, 1.45rem, 1.2): lobby section heads; the shop's title is 2.2rem. The small wordmark on the table band is 1.6rem.
 - **Body** (Atkinson 400, 1.0625rem, 1.4): all running text. 17px at Regular is the floor everywhere.
 - **Label** (Atkinson 600, 1.0625rem): buttons, pad row names, seat names. Selected states step to 700, primary buttons to 800.
-- **Score** (Atkinson 800, 1.35rem, tabular figures): numbers written on the pad in the player's ink; totals on results run 2.2rem, the winner's 3rem.
+- **Score** (Atkinson 800, 1.35rem, tabular figures): numbers written on the pad in the player's ink; totals on the results card run up to 2.1rem in the display face.
 
 ### Named Rules
 **The Rounded Moments Rule.** Fredoka is for names and moments: wordmark, section heads, the turn headline, the winner, the Yatzy word. Controls, tables and numbers stay in Atkinson.
@@ -254,18 +254,20 @@ A plum-and-lavender palette with a single pink accent, and eight player tints th
 
 ## Layout
 
-Single centered column with generous padding: screens cap at 44rem (results 42rem, lobby 64rem) with 1rem gutters, and non-table screens leave 4.4rem at the top for the corner controls (theme, sound, settings) pinned top right.
+Single centered column with generous padding: screens cap at 44rem (the shop 66rem, the lobby 74rem) with 1rem gutters. The lobby, shop, table and results carry the brand bar with its controls; only screens without it leave 4.4rem at the top for the corner controls (theme, sound, settings).
 
-The lobby is one sheet split into two columns with a rule between them, stacking with a top rule below 48rem. The table is a plum band bleeding edge to edge with the wordmark, then two columns: the dice tray (minmax(24rem, 1.18fr)) with the turn headline above and actions below, and the score pad (1fr) with player tabs across its top. Above 52rem the table fills exactly one window: the tray takes the leftover height and pad rows share the rest (clamped 1.75rem to 2.65rem) so the pad never scrolls. Below 52rem everything stacks.
+The lobby is laid out around the dice tray: seats above it, your color's swatches below it, and the game's settings, Start and your coins in a column beside it. Below 52rem wide it stacks, the settings fold to a one-line summary with a Change button, and Start and Shop pin to the foot of the window (as they do on any window shorter than 34rem). The table is a plum band bleeding edge to edge with the wordmark, then two columns: the dice tray (minmax(24rem, 1.18fr)) with the turn headline above and actions below, and the score pad (1fr) with player tabs across its top. Above 52rem wide and 34rem tall the table fills exactly one window: the tray takes the leftover height and pad rows share the rest (clamped 1.4rem to 2.65rem) so the pad never scrolls. Below 52rem wide everything stacks, the stage is capped by the window height, and Roll or Write it in (and the confirm-zero card) pin to the foot of the window, so the next thing to do is on screen wherever you have scrolled. A short, wide window (a phone on its side) keeps two columns: the dice column is one window tall and stays put while the pad scrolls beside it, End game and a Stickers button share the turn banner's row, and the roll dots give way to the count on the button. While someone else is up their name takes that whole row and the two buttons drop to where Roll would be; at the largest text a sticker picture stands in for the word. The table arrives with a fade alone, because a moving ancestor would carry the pinned actions with it.
 
-Spacing steps run 0.25, 0.5, 0.75, 1, 1.5 and 1.75rem; sheet padding is 1.5rem 1.75rem on the lobby, 0.85rem 1rem on the pad. The action row reserves 8.8rem so the tray never jumps.
+Phones are held either way. Inside Discord the Activity unlocks its orientation once the SDK is ready, and the page keeps clear of the notch and Discord's own buttons with `--safe-top`, `--safe-right`, `--safe-bottom` and `--safe-left` (Discord's inset variables, falling back to `env()`); the band's plum runs up behind the notch. Each screen starts scrolled to its top. At 30rem and below (portrait phones) the camera takes a quarter turn, so the five dice stack in a column with the held shelf on the right, and the turn headline stays on one line. Wherever the pad scrolls with the page its rows are 3.25rem, so every score is a finger-sized target. On narrow and touch screens the band's buttons are 48px whatever the text size, and the wordmark gives way before they or the balance do.
+
+Spacing steps run 0.25, 0.5, 0.75, 1, 1.5 and 1.75rem; panel padding is 1.1rem 1.25rem, 0.85rem 1rem on the pad. In the one-window layout the action row reserves 8.8rem so the tray never jumps.
 
 ## Elevation & Depth
 
 Soft, layered and tinted. Surfaces are raised sheets on the ground, each with a two-part shadow mixed from the theme's plum shadow color through `color-mix`, so depth reads warm in daylight and stays visible on plum at night. Bands and plates sit flat with a medium shadow. The 3D tray carries its own depth through studio light and real cast shadows.
 
 ### Shadow Vocabulary
-- **Sheet** (`0 1px 2px shadow 6%, 0 14px 34px -14px shadow 28%`): the pad, lobby sheet, standings and sign-in form.
+- **Sheet** (`0 1px 2px shadow 6%, 0 14px 34px -14px shadow 28%`): the pad, lobby panels, results card and sign-in form.
 - **Small** (`--shadow-sm`): corner icons, flat dice, a hovered score option.
 - **Medium** (`--shadow-md`): brand and winner plates, the banner, the confirm-zero card.
 - **Large** (`--shadow-lg`): the settings popover.
@@ -289,12 +291,13 @@ Rounded, friendly and press-able.
 - **Secondary:** sheet fill, 1.5px rule border, 600 weight; hover turns the border violet; press nudges down 1px.
 - **Segmented:** a row of pills; the selected one slides a violet pill behind its label (text on-strong, 700).
 - **Disabled:** quiet text with a dashed border; a disabled primary loses its pink and shadow.
+- **Roll:** counts what is left on its face ("Roll again · 2 left"). Keyboard keycaps are hidden on touch screens, and hints say "tap" there.
 - **Corner icons:** 2.9rem circles with line icons; on the table band they go transparent with a moonlight border.
 - **Quiet link:** the host's End game under the dice is an underlined quiet-text button with no border, so it is never the thing to tap; it asks once more (a small sheet with the safe answer focused) before anything ends. The host's Skip is an ordinary nudge pill.
 
 ### Chips
-- **Score option:** lilac wash fill, full row width, a faint inset ring; lifts 1px on hover.
-- **Zero preview:** small dashed chip in quiet text; goes solid on hover.
+- **Score option:** lilac wash fill, full row width, a violet inset ring; the ring turns solid and the chip lifts 1px on hover.
+- **Zero preview:** dashed chip with a faint rule border and quiet text, so scores outshine the many zeros; goes solid on hover.
 - **Chosen:** violet fill with a check icon and a slowly breathing ring.
 - **Tags:** pill outlines in quiet text ("you", "away"); "Up" is a violet fill; the +35 bonus is a pink fill.
 
@@ -302,7 +305,7 @@ Rounded, friendly and press-able.
 - **Corner Style:** 1.2rem.
 - **Background:** sheet (`white-sheet` / `evening-sheet`) with a 70% rule border.
 - **Shadow Strategy:** the Sheet shadow (see Elevation).
-- **Internal Padding:** 1.1rem 1.25rem for panels, 1.5rem 1.75rem for the lobby sheet.
+- **Internal Padding:** 1.1rem 1.25rem for panels.
 
 ### Inputs / Fields
 - **Style:** sheet fill, 1.5px rule border, 0.75rem corners, 48px tall.
@@ -312,7 +315,7 @@ Rounded, friendly and press-able.
 - **Pad tabs:** one tab per player across the top of the pad, avatar plus name. The selected tab wears the player's hue as a 1.5px border and a 12% hue wash over the sheet, open at the bottom into the pad. A tint dot pulses on a tab when that player writes a score.
 
 ### Band and Plates
-The plum band runs edge to edge at the table with the small wordmark. The brand plate (lobby and sign-in) and winner plate are band-colored 1.2rem slabs with moonlight Fredoka; the brand plate has a slowly turning 3D die beside the name (a flat die where WebGL is unavailable).
+The plum band runs edge to edge with the small wordmark. The sign-in brand plate and the head of the results card are band-colored with moonlight Fredoka; the brand plate has a slowly turning 3D die beside the name (a flat die where WebGL is unavailable).
 
 ### Player Avatar
 A circle ringed 3px in the player's hue, with a small pill initial at the lower right in their ink. On your turn, a hue ring ripples out from it twice. Roll dots beside the headline fill in the same hue.
@@ -320,7 +323,20 @@ A circle ringed 3px in the player's hue, with a small pill initial at the lower 
 ### Dice Tray
 Glazed porcelain dice with violet pips on violet felt in a lacquered lavender frame, the held-dice shelf behind with five seats, and a glossy cup in the roller's tint. Each die has an invisible button over it for holding. A Yatzy fades in the word in moonlight Fredoka over the tray with a sparkle burst in the roller's hue, pink and violet.
 
+Before a turn's first roll the last turn's dice stay in the tray at 55% opacity, named underneath ("Your last roll", "Mom’s last roll"), in that player's skin. They cannot be held. In the lobby the tray is decoration, showing five dice in your own skin and brew.
+
+### Shop Cards
+Every item is a picture card: a rendered picture of the real dice or brew on top (`e2e/shop-pictures.mjs` makes them), then name, rarity chip, one line, and one button that says what it costs ("Buy for 40") or what is missing ("155 more coins"). "Pin as goal" appears only on things you cannot afford yet. Cards run two to a row on a phone and one at the largest text on a small one.
+
+### Results Card
+One card to keep: the winner and the date on the plum band, then a column per player like a paper pad, with the winner's column washed. From five players, or wherever the columns would split names, each player gets a row. Every box of every pad waits behind "Open the full pads".
+
+### Sticker Bar
+The player's favorite stickers in a quiet row under the dice actions: no sheet behind them, one tap each, or Shift and 1 to 9 (the plain number keys hold dice). On a short, wide screen the row waits behind a Stickers button in the turn banner.
+
 ### Score Pad
+The sheet measures itself and fits one to five cards at any text size: column headings shrink to bare numbers (with "Card" in the corner), point values hide or drop under the name, the three Yatzy bonus boxes shrink and then become a count, and nothing ever scrolls sideways. The selected player tab already says whose pad it is, so the pad has no visible title.
+
 A ruled sheet: 1px rules, a double rule before the lower section, die glyphs (violet pips) beside the upper rows, point values in quiet after a middle dot. A new score comes into focus: it starts blurred in the option color while a violet wash spreads behind it, then settles into the player's ink. An upper-bonus meter tracks progress until it turns into the pink +35 tag.
 
 ## Do's and Don'ts

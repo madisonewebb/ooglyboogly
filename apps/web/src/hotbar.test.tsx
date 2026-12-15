@@ -5,6 +5,7 @@ import { PrefsProvider } from './theme/prefs';
 import { ReactionPicker } from './Reactions';
 import {
   DEFAULT_SLOTS,
+  digitOf,
   isTypingTarget,
   MAX_SLOTS,
   moveSlot,
@@ -35,6 +36,15 @@ describe('hotbar slots', () => {
     ]);
     expect(moveSlot(['heart', 'cheering'], 0, -1)).toEqual(['heart', 'cheering']);
   });
+  it('reads the digit row by its place, with or without Shift', () => {
+    expect(digitOf({ code: 'Digit1', key: '1' })).toBe(1);
+    expect(digitOf({ code: 'Digit1', key: '!' })).toBe(1);
+    // AZERTY types a symbol on the digit row unless Shift is held.
+    expect(digitOf({ code: 'Digit4', key: "'" })).toBe(4);
+    expect(digitOf({ code: 'Numpad9', key: '9' })).toBe(9);
+    expect(digitOf({ code: 'Digit0', key: '0' })).toBeNull();
+    expect(digitOf({ code: 'KeyR', key: 'r' })).toBeNull();
+  });
   it('ignores key presses meant for typing', () => {
     expect(isTypingTarget({ tagName: 'INPUT', isContentEditable: false } as never)).toBe(true);
     expect(isTypingTarget({ tagName: 'DIV', isContentEditable: false } as never)).toBe(false);
@@ -43,14 +53,14 @@ describe('hotbar slots', () => {
 });
 
 describe('ReactionPicker', () => {
-  it('shows every default sticker at once, numbered', () => {
+  it('shows every default sticker at once, each with its keys', () => {
     const html = renderToString(
       <PrefsProvider>
         <ReactionPicker send={() => {}} />
       </PrefsProvider>,
     );
     expect(html.match(/class="hotbar-slot"/g)).toHaveLength(DEFAULT_SLOTS.length);
-    expect(html).toContain('Cheering (1)');
+    expect(html).toContain('Cheering (Shift+1)');
     expect(html).not.toContain('sticker-tray');
   });
 });

@@ -48,10 +48,20 @@ const payout: PayoutMessage = {
   balance: 6,
 };
 
-const render = (p: PayoutMessage | null) =>
+const render = (
+  p: PayoutMessage | null,
+  { userId = 'u-a', table = lobby, game = finished() } = {},
+) =>
   renderToString(
     <PrefsProvider>
-      <Results game={finished()} lobby={lobby} cdnBase="" payout={p} />
+      <Results
+        game={game}
+        lobby={table}
+        cdnBase=""
+        payout={p}
+        userId={userId}
+        onPlayAgain={() => {}}
+      />
     </PrefsProvider>,
   );
 
@@ -70,7 +80,7 @@ describe('Results', () => {
     expect(html).toContain('Ada wins!');
     expect(html.match(/data-testid="coin-line"/g)).toHaveLength(2);
     expect(html).toContain('+6 coins');
-    expect(html).toContain('finished 3, won 3');
+    expect(html).toContain('3 for finishing, 3 for winning');
     expect(html).toContain('+3 coins');
     expect(html).toContain('You now have 6 coins');
   });
@@ -83,11 +93,7 @@ describe('Results', () => {
   });
 
   it('says so, and promises no coins, when the host ended the game early', () => {
-    const html = renderToString(
-      <PrefsProvider>
-        <Results game={{ ...finished(), abandoned: true }} lobby={lobby} cdnBase="" payout={null} />
-      </PrefsProvider>,
-    );
+    const html = render(null, { game: { ...finished(), abandoned: true } });
     expect(html).toContain('Game ended early. No coins this time.');
     expect(html).toContain('Ada was ahead!');
     expect(html).not.toContain('Ada wins!');
@@ -95,6 +101,23 @@ describe('Results', () => {
     expect(html).not.toContain('coin-line');
     // A game played out says nothing of the kind.
     expect(render(null)).not.toContain('ended early');
+  });
+
+  it('offers the host another game, and tells everyone else who they are waiting for', () => {
+    expect(render(null)).toContain('Play again');
+    const guest = render(null, { userId: 'u-b' });
+    expect(guest).not.toContain('Play again');
+    expect(guest).toMatch(/Waiting for (<!-- -->)?Ada(<!-- -->)? to start another game/);
+    expect(render(null, { userId: 'u-watching' })).not.toContain('Play again');
+  });
+
+  it('lets any player start another once the host has left', () => {
+    const gone: Lobby = {
+      ...lobby,
+      seats: [{ ...lobby.seats[0]!, connected: false }, lobby.seats[1]!],
+    };
+    expect(render(null, { userId: 'u-b', table: gone })).toContain('Play again');
+    expect(render(null, { userId: 'u-watching', table: gone })).not.toContain('Play again');
   });
 
   it('shows a coin line only for players who were paid', () => {

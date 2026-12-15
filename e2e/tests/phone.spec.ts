@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { sitDown } from './helpers';
+import { chooseCards, sitDown } from './helpers';
 
 // On a portrait phone the tray lies on its side, so the five dice stack in a column and are
 // bigger than a row of five would be across the same screen.
@@ -18,7 +18,7 @@ for (const size of [
     });
     const page = await context.newPage();
     await sitDown(page, `e2e-${randomUUID()}`, 'Madi');
-    await page.getByRole('button', { name: '1', exact: true }).click();
+    await chooseCards(page, 1);
     await page.getByRole('button', { name: 'Start game' }).click();
     await expect(page.getByRole('table')).toBeVisible();
 
@@ -32,7 +32,9 @@ for (const size of [
     expect(box!.y + box!.height).toBeLessThanOrEqual(size.height);
 
     await roll.click();
-    await expect(page.getByRole('button', { name: /^Die 1, rolling/ })).toHaveCount(0);
+    // The roll is in, and the 3D tray (not the flat stand-in shown while it loads) has drawn it.
+    await expect(page.getByRole('button', { name: /^Die 1: \d/ })).toBeVisible();
+    await expect(page.locator('.dice-stage.flat')).toHaveCount(0);
     const dice = await page.locator('button.die').evaluateAll((els) =>
       els.map((e) => {
         const b = e.getBoundingClientRect();
@@ -64,7 +66,7 @@ test('under a notch and Discord’s own buttons, nothing at the table is covered
   });
   const page = await context.newPage();
   await sitDown(page, `e2e-${randomUUID()}`, 'Madi');
-  await page.getByRole('button', { name: '1', exact: true }).click();
+  await chooseCards(page, 1);
   await page.getByRole('button', { name: 'Start game' }).click();
   await expect(page.getByRole('table')).toBeVisible();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);

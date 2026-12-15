@@ -71,8 +71,9 @@
 
 /* ---------- The shop screen ---------- */
 
-.screen.shop {
-  max-width: 62rem;
+main.screen.shop {
+  max-width: 66rem;
+  padding-top: 1rem;
 }
 
 .shop-head {
@@ -86,40 +87,74 @@
   margin: 0;
   flex: 1;
   font-family: var(--display);
+  font-size: 2.2rem;
+  line-height: 1.15;
+}
+
+/* A phone: the way back and the coins on one line, the title under them. */
+@media (max-width: 34rem) {
+  .shop-head {
+    justify-content: space-between;
+  }
+
+  .shop-head h2 {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
+.shop-section {
+  container: shelf / inline-size;
 }
 
 .shop-section h3 {
-  margin: 0;
+  margin: 0.4rem 0 0;
   font-family: var(--display);
+  font-size: 1.5rem;
+}
+
+.shop-section > p {
+  margin: 0;
 }
 
 .shop-grid {
   list-style: none;
-  margin: 0.4rem 0 0;
+  margin: 0.6rem 0 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr));
-  gap: 0.9rem;
+  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+  gap: 0.75rem;
+}
+
+/* Two to a row on a phone; one where large text leaves no room for two. */
+@container shelf (max-width: 42rem) {
+  .shop-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container shelf (max-width: 34rem) {
+  .shop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+}
+
+@container shelf (max-width: 19rem) {
+  .shop-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .shop-card {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.85rem;
-  border: 1.5px solid var(--rule);
-  border-radius: var(--radius);
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.7rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
   background: var(--pad);
-}
-
-/* Rarer items get a heavier frame, never a louder color. */
-.shop-card[data-rarity='spooky'] {
-  border-color: var(--strong);
-}
-
-.shop-card[data-rarity='legendary'] {
-  border-color: var(--strong);
-  border-width: 3px;
 }
 
 .shop-card[data-state='soon'] {
@@ -129,24 +164,38 @@
 .shop-card h4 {
   margin: 0;
   font-family: var(--display);
-  font-size: 1.1rem;
+  font-size: 1.2rem;
+  overflow-wrap: break-word;
 }
 
 .card-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.2rem 0.6rem;
+  gap: 0.3rem 0.6rem;
 }
 
+/* Rarity is written in words; the chip only grows louder with it. */
 .rarity {
   border: 1.5px solid var(--rule);
   border-radius: 999px;
-  padding: 0 0.5rem;
+  padding: 0 0.55rem;
   color: var(--quiet);
-  font-size: 0.85rem;
+  font-family: var(--display);
+  font-size: 1.0625rem;
   font-weight: 600;
+}
+
+.shop-card[data-rarity='spooky'] .rarity {
+  border-color: var(--strong);
+  color: var(--text);
+}
+
+.shop-card[data-rarity='legendary'] .rarity {
+  border-color: var(--strong);
+  background: var(--strong);
+  color: var(--on-strong);
 }
 
 .card-blurb {
@@ -176,9 +225,22 @@
 
 .card-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+
+.card-actions > button {
+  padding-inline: 0.5rem;
+}
+
+.card-actions .pin {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  color: var(--quiet);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .confirm {
@@ -200,15 +262,47 @@
   align-items: center;
   justify-content: center;
   gap: 0.2rem;
-  height: 5.5rem;
+  height: 7rem;
+  overflow: hidden;
   border-radius: var(--radius);
   background: var(--bg);
-  border: 1px solid var(--rule);
+}
+
+/* Dice are shown whole, so the frame takes the picture's shape. */
+.preview-picture[data-slot='diceSkin'] {
+  height: auto;
+  aspect-ratio: 2.2;
+}
+
+.preview-picture[data-slot='diceSkin'] img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.preview-picture[data-slot='brew'] img {
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.preview-picture[data-slot='celebration'] img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 0.35rem 0.5rem;
 }
 
 .preview-pack img {
-  width: 4rem;
-  height: 4rem;
+  width: 30%;
+  max-width: 4.5rem;
+  height: auto;
+}
+
+.preview-parade svg {
+  width: 30%;
+  max-width: 3.6rem;
+  height: auto;
 }
 
 .preview-glyph {
@@ -229,15 +323,10 @@
   }
 }
 
-@media (max-width: 34rem) {
-  .shop-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* What a player has on, under their name in the lobby's seat list. */
 .seat-look {
   display: block;
-  font-size: 0.85rem;
+  font-family: var(--font);
+  font-size: 1.0625rem;
   font-weight: 400;
 }

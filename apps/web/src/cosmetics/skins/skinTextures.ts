@@ -44,3 +44,19 @@ export function glowTexture(): THREE.Texture {
     g.fillRect(0, 0, n, n);
   });
 }
+
+/** Midnight: black with a few specks, used as a light map so only the specks shine. */
+export function starsTexture(): THREE.Texture {
+  return canvasTexture(128, (g, n) => {
+    g.fillStyle = '#000000';
+    g.fillRect(0, 0, n, n);
+    const rand = seeded(77);
+    for (let i = 0; i < 46; i++) {
+      const r = i < 7 ? 2.2 : 0.6 + rand();
+      g.fillStyle = `rgba(255,255,255,${0.45 + rand() * 0.55})`;
+      g.beginPath();
+      g.arc(rand() * n, rand() * n, r, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
+}

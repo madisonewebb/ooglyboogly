@@ -1,7 +1,16 @@
 import type { Equipped } from '@rollhouse/shared';
 
 /** The dice skins this client can draw; a test keeps this in step with the catalog. */
-export const SKIN_IDS = ['bone', 'obsidian', 'moonstone', 'googly', 'gilded'] as const;
+export const SKIN_IDS = [
+  'bone',
+  'obsidian',
+  'moonstone',
+  'googly',
+  'gilded',
+  'pumpkin',
+  'amethyst',
+  'midnight',
+] as const;
 export type SkinId = (typeof SKIN_IDS)[number];
 
 /** How a skin looks. Colors are hex; the default porcelain look is not a skin and lives in the theme. */
@@ -16,8 +25,8 @@ export interface SkinLook {
   glow: number;
   pipRoughness: number;
   pipMetalness: number;
-  /** A canvas texture on the body: ivory grain, or a soft inner glow on each face. */
-  texture: 'grain' | 'glow' | null;
+  /** A canvas texture on the body: ivory grain, a soft inner glow on each face, or lit specks. */
+  texture: 'grain' | 'glow' | 'stars' | null;
   /** Pips are googly eyes that follow the camera and the roll. */
   eyes: boolean;
   /** Pips flare on a Yatzy. */
@@ -98,6 +107,51 @@ export const SKINS: Record<SkinId, SkinLook> = {
     pipRoughness: 0.35,
     pipMetalness: 0.5,
     texture: null,
+    eyes: false,
+    glint: true,
+    idle: false,
+  },
+  pumpkin: {
+    body: '#D0661F',
+    pip: '#1C120C',
+    roughness: 0.55,
+    metalness: 0,
+    clearcoat: 0.3,
+    emissive: '#D0661F',
+    glow: 0.06,
+    pipRoughness: 0.45,
+    pipMetalness: 0,
+    texture: 'grain',
+    eyes: false,
+    glint: false,
+    idle: false,
+  },
+  amethyst: {
+    body: '#6B3FA8',
+    pip: '#F1E8FF',
+    roughness: 0.08,
+    metalness: 0.15,
+    clearcoat: 1,
+    emissive: '#9A6BE0',
+    glow: 0.4,
+    pipRoughness: 0.2,
+    pipMetalness: 0,
+    texture: 'glow',
+    eyes: false,
+    glint: false,
+    idle: false,
+  },
+  midnight: {
+    body: '#18204E',
+    pip: '#F2C75C',
+    roughness: 0.18,
+    metalness: 0.1,
+    clearcoat: 1,
+    emissive: '#DCE7FF',
+    glow: 0.8,
+    pipRoughness: 0.3,
+    pipMetalness: 0.6,
+    texture: 'stars',
     eyes: false,
     glint: true,
     idle: false,

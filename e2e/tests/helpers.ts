@@ -19,6 +19,13 @@ export async function sitDown(page: Page, table: string, name: string) {
   await expect(page.getByRole('heading', { name: /At the table/ })).toBeVisible();
 }
 
+/** Picks how many cards. On a narrow screen the settings fold away behind "Change". */
+export async function chooseCards(page: Page, cards: number) {
+  const change = page.getByRole('button', { name: 'Change' });
+  if (await change.isVisible()) await change.click();
+  await page.getByRole('button', { name: String(cards), exact: true }).click();
+}
+
 /** Rolls once and writes the dice in the first box the rules allow. */
 export async function playTurn(page: Page, endsGame = false) {
   // Your own pad: in Take turns the pad follows whoever is up, so pick it first.

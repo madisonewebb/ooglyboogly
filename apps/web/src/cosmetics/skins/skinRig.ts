@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { domeGeometry, glazeMaterial, porcelainMaterial } from '../../dice/dieModel';
 import { setStar, starPoints, touchStars } from '../brews/particles';
 import { SKINS, type SkinId, type SkinLook } from './skins';
-import { glowTexture, grainTexture } from './skinTextures';
+import { glowTexture, grainTexture, starsTexture } from './skinTextures';
 
 /** Hover raises a die's glow by this much; the porcelain default has always done so. */
 const HOVER_GLOW = 0.14;
@@ -71,7 +71,7 @@ function bodyMaterial(look: SkinLook, skin: SkinId, rich: boolean, map: THREE.Te
     emissive: new THREE.Color(look.emissive),
     emissiveIntensity: look.glow,
     ...(look.texture === 'grain' && map ? { map } : {}),
-    ...(look.texture === 'glow' && map ? { emissiveMap: map } : {}),
+    ...((look.texture === 'glow' || look.texture === 'stars') && map ? { emissiveMap: map } : {}),
   };
   if (!rich) return new THREE.MeshStandardMaterial(common);
   return new THREE.MeshPhysicalMaterial({
@@ -138,8 +138,8 @@ export class SkinRig {
     }
     const look = SKINS[skin];
     this.look = look;
-    const map =
-      look.texture === 'grain' ? grainTexture() : look.texture === 'glow' ? glowTexture() : null;
+    const textures = { grain: grainTexture, glow: glowTexture, stars: starsTexture };
+    const map = look.texture ? textures[look.texture]() : null;
     if (map) this.textures.push(map);
     this.body = [0, 1, 2, 3, 4].map(() => bodyMaterial(look, skin, rich, map));
     if (look.eyes) {

@@ -8,8 +8,8 @@ web
 
 ## Users
 
-One family's adults, playing together on evening Discord voice calls, mostly from laptops and
-desktops. Nobody is a stranger; the table is at most eight people who know each other well. The job
+One family's adults, playing together on evening Discord voice calls, from laptops, desktops and
+phones held either way. Nobody is a stranger; the table is at most eight people who know each other well. The job
 is a relaxed game night: roll, decide which box to fill, watch everyone else's turns, and see who
 wins.
 
@@ -28,6 +28,8 @@ them.
 ## Operating Context
 
 - Launched inside Discord's Activity frame during a voice call; sign-in is Discord's own.
+- On a phone the Activity may be turned either way, and upright the notch and Discord's own buttons
+  cover the top of the screen.
 - One table per Activity instance. Play styles: Take turns (seat order or shuffled once) and
   Everyone at once (also used for games spread over days).
 - Between turns, players watch the active player's dice tray and switch between players' score pads
@@ -43,6 +45,10 @@ them.
 - Text sizes Regular / Large / Extra large scale the whole UI (rem-based); minimum body size is 17px.
 - Reduced motion, fast rolls, and a volume control are user preferences stored on the device.
 - The whole score pad must fit a laptop window without scrolling.
+- On a phone held either way, Roll and Write it in must stay on screen wherever the player has
+  scrolled, the dice must be big enough to tap, and the pad must never scroll sideways, at up to five
+  cards and any text size.
+- When a game ends, the table can go straight back to the lobby for another: nobody relaunches.
 - Up to 8 seats; each seat has a unique player color, chosen in the lobby and shown on avatars, the
   pad's numbers and the dice cup.
 
@@ -68,7 +74,9 @@ icons. There are no testimonials, metrics or public claims, and none should be i
 - The dice are the show: rolls must stay fair, physical and the same on every screen.
 - Watching is part of playing: what's on screen between your turns should be worth looking at.
 - Calm over flashy: an evening game among family, never a casino or a slot machine.
-- Readable at a glance on a laptop, at any text size.
+- Scores stay a surprise: no running totals during a game, on purpose. Totals appear with the
+  results.
+- Readable at a glance on a laptop or a phone, at any text size.
 
 ## Accessibility & Inclusion
 

@@ -89,18 +89,22 @@ describe('stateLabel', () => {
 describe('shopSections', () => {
   const sections = shopSections();
 
-  it('lists each slot, leaves out the sticker packs while they are off, and shows every entry once', () => {
-    // Sticker packs are switched off (PACKS_FOR_SALE), so their section is left out, not shown empty.
-    expect(PACKS_FOR_SALE).toBe(false);
-    expect(sections.map((s) => s.key)).toEqual(['diceSkin', 'brew', 'celebration']);
+  it('lists the sticker packs first, then each slot, and shows every entry once', () => {
+    // Sticker packs are for sale (PACKS_FOR_SALE); switched off, their section is left out.
+    expect(PACKS_FOR_SALE).toBe(true);
+    expect(sections.map((s) => s.key)).toEqual(['stickers', 'diceSkin', 'brew', 'celebration']);
     expect(sections.flatMap((s) => s.entries.map((e) => e.id)).sort()).toEqual(
       SHOP_ENTRIES.map((e) => e.id).sort(),
     );
   });
 
   it('shows the prices from the catalog tiers', () => {
-    expect(sections[0]!.entries.map((e) => e.price)).toEqual([40, 40, 100, 100, 300]);
-    expect(sections[2]!.entries.map((e) => e.price)).toEqual([PRICES.celebration.spooky]);
+    expect(sections[0]!.entries.map((e) => e.price)).toEqual([40, 40, 40, 40]);
+    expect(sections[1]!.entries.map((e) => e.price)).toEqual([40, 40, 40, 100, 100, 100, 300, 300]);
+    expect(sections[3]!.entries.map((e) => e.price)).toEqual([
+      PRICES.celebration.spooky,
+      PRICES.celebration.spooky,
+    ]);
   });
 });
 

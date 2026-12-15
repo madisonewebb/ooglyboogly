@@ -3,9 +3,9 @@ import { writeFile } from 'node:fs/promises';
 import { type BrowserContextOptions, expect, type Page, test } from '@playwright/test';
 import { playTurn, sitDown } from './helpers';
 
-/** "+6 coins" → 6, read from the standing row with this name. */
+/** "+6 coins" → 6, read from this player's line on the score card. */
 async function coinsFor(page: Page, name: string): Promise<number> {
-  const line = page.locator('.standing').filter({ hasText: name }).getByTestId('coin-line');
+  const line = page.locator(`[data-testid="coin-line"][data-name="${name}"]`);
   await expect(line).toContainText(/\+\d+ coins?/);
   const text = (await line.textContent()) ?? '';
   return Number(/\+(\d+) coin/.exec(text)![1]);

@@ -1,10 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
+import { Choice } from './Choice';
 import { MoonIcon, SlidersIcon, SoundIcon, SunIcon } from './icons';
 import { setVolume } from './sound';
 import { SCHEME_IDS, SCHEMES } from './theme/palette';
 import { POP_IN } from './theme/motion';
 import { type TextSize, usePrefs } from './theme/prefs';
+import { TOUCH_QUERY, useMatches } from './useMatches';
 
 const SIZES: { value: TextSize; label: string }[] = [
   { value: 'regular', label: 'Regular' },
@@ -15,6 +17,7 @@ const SIZES: { value: TextSize; label: string }[] = [
 /** The corner controls on every screen: Light/Dark, sound, and a small settings panel. */
 export function Corner() {
   const { prefs, set, theme } = usePrefs();
+  const touch = useMatches(TOUCH_QUERY);
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -89,36 +92,18 @@ export function Corner() {
             style={{ transformOrigin: 'top right' }}
             {...POP_IN}
           >
-            <fieldset className="choice">
-              <legend>Colors</legend>
-              <div className="segmented">
-                {SCHEME_IDS.map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={prefs.scheme === id}
-                    onClick={() => set({ scheme: id })}
-                  >
-                    {SCHEMES[id].name}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-            <fieldset className="choice">
-              <legend>Text size</legend>
-              <div className="segmented">
-                {SIZES.map((s) => (
-                  <button
-                    key={s.value}
-                    type="button"
-                    aria-pressed={prefs.textSize === s.value}
-                    onClick={() => set({ textSize: s.value })}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+            <Choice
+              label="Colors"
+              value={prefs.scheme}
+              options={SCHEME_IDS.map((id) => ({ value: id, label: SCHEMES[id].name }))}
+              onChange={(scheme) => set({ scheme })}
+            />
+            <Choice<TextSize>
+              label="Text size"
+              value={prefs.textSize}
+              options={SIZES}
+              onChange={(textSize) => set({ textSize })}
+            />
             <label className="slider">
               <span>Volume</span>
               <input
@@ -139,7 +124,9 @@ export function Corner() {
               Fast rolls
             </label>
             <p className="quiet small">
-              Click the tray to skip a roll. Keys: Space rolls, 1 to 5 hold dice, Enter writes in.
+              {touch
+                ? 'Tap the tray to skip a roll.'
+                : 'Click the tray to skip a roll. Keys: Space rolls, 1 to 5 hold dice, Enter writes in, Shift and 1 to 9 send stickers.'}{' '}
               Reduced motion follows your device.
             </p>
             <button type="button" onClick={() => setOpen(false)}>

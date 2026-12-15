@@ -6,7 +6,7 @@
 import { isSticker, STICKER_IDS, type StickerId } from '@rollhouse/shared';
 
 export const DEFAULT_SLOTS: readonly StickerId[] = STICKER_IDS;
-/** Keys 1-9 reach the first nine slots. */
+/** Shift and 1-9 reach the first nine slots. */
 export const MAX_SLOTS = 9;
 
 const KEY = 'rollhouse:hotbar';
@@ -51,6 +51,16 @@ export function moveSlot(slots: readonly StickerId[], from: number, by: number):
   const [item] = next.splice(from, 1);
   next.splice(to, 0, item!);
   return next;
+}
+
+/**
+ * Which number key from 1 to 9 was pressed, or null. The digit row is read by its place on the
+ * keyboard, so it is the same keys on every layout, and with Shift held (when `key` is a symbol).
+ * Plain digits hold dice; with Shift they send stickers.
+ */
+export function digitOf(e: { code: string; key: string }): number | null {
+  const m = /^Digit([1-9])$/.exec(e.code) ?? /^([1-9])$/.exec(e.key);
+  return m ? Number(m[1]) : null;
 }
 
 /** True when a key press belongs to typing, not to the hotbar. */

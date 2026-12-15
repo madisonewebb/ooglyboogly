@@ -33,5 +33,15 @@ export const SCREEN = {
   exit: { opacity: 0, y: -8, transition: { duration: DURATION.fast, ease: EASE_OUT } },
 };
 
+/**
+ * The table arriving: a fade alone. Moving it would carry its pinned actions along, since a
+ * transformed ancestor becomes what `position: fixed` is measured from.
+ */
+export const SCREEN_STILL = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1, transition: { duration: DURATION.slow, ease: EASE_OUT } },
+  exit: { opacity: 0, transition: { duration: DURATION.fast, ease: EASE_OUT } },
+};
+
 /** Things in a list arriving one after another. */
 export const stagger = (i: number, step = 0.04) => ({ delay: i * step });

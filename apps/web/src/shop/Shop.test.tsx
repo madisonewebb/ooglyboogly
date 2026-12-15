@@ -83,21 +83,22 @@ describe('Shop', () => {
     expect(html).toContain('preview-glyph');
   });
 
-  it('lets a player who can afford an item buy it, and pin it', () => {
+  it('lets a player who can afford an item buy it, with nothing to save for', () => {
     const html = card(shop(wallet({ balance: 40 })), 'violetMurk');
     expect(html).toContain('data-state="afford"');
     expect(html).toContain('You can afford this');
     expect(html).toContain('aria-label="Buy Violet Murk for 40 coins"');
     expect(html).not.toMatch(/Buy Violet Murk for 40 coins"[^>]*disabled/);
-    expect(html).toContain('Pin as goal');
-    expect(html).toContain('preview-glyph');
+    expect(html).not.toContain('Pin as goal');
+    expect(html).toContain('preview-picture');
   });
 
-  it('leaves the sticker packs out of the shop while they are off', () => {
+  it('sells the four sticker packs, with the Cat Parade among the celebrations', () => {
     const html = shop(wallet({ balance: 999 }));
-    expect(html).not.toContain('Sticker packs');
-    expect(html).not.toContain('card-cauldronCrew');
-    expect(html).not.toContain('card-moonlitCharms');
+    expect(html).toContain('Sticker packs');
+    for (const id of ['cauldronCrew', 'moonlitCharms', 'tableTalk', 'winterHaunt', 'catParade']) {
+      expect(html).toContain(`card-${id}`);
+    }
   });
 
   /** A single card, so a pack can be shown even while the shop is not selling packs. */

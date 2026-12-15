@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { GhostBody } from './GhostBody';
 import { PARADE_ART } from './artIndex';
-import { paradeAnnouncement, paradeDuration, paradePlan } from './paradePlan';
+import { paradeAnnouncement, paradeDuration, paradePlan, type ParadeId } from './paradePlan';
 import './parade.css';
 
 interface Props {
@@ -9,6 +9,8 @@ interface Props {
   id: number;
   /** Whose Yatzy it is. */
   name: string;
+  /** Which parade it is; the ghosts unless said otherwise. */
+  celebration?: ParadeId;
   reduced: boolean;
   /** The parade has marched off. */
   onDone(): void;
@@ -17,13 +19,20 @@ interface Props {
 }
 
 /**
- * A line of little ghosts marching across the whole screen for a Yatzy, on
+ * A line of little ghosts (or cats) marching across the whole screen for a Yatzy, on
  * every client, then gone. It sits over everything, takes no clicks and is
  * pure CSS motion, so it costs React nothing while it marches. With reduced
  * motion the ghosts stand in a row for a few seconds instead. The Yatzy
  * Sparkles and the sticker floats are separate layers and keep working.
  */
-export function GhostParade({ id, name, reduced, onDone, art = PARADE_ART }: Props) {
+export function GhostParade({
+  id,
+  name,
+  celebration = 'ghostParade',
+  reduced,
+  onDone,
+  art = PARADE_ART[celebration],
+}: Props) {
   const plan = useMemo(() => paradePlan(), []);
 
   useEffect(() => {
@@ -33,11 +42,15 @@ export function GhostParade({ id, name, reduced, onDone, art = PARADE_ART }: Pro
   }, [id, reduced, onDone, plan.length]);
 
   return (
-    <div className={`parade${reduced ? ' still' : ''}`} data-testid="ghost-parade">
+    <div
+      className={`parade${reduced ? ' still' : ''}`}
+      data-testid="ghost-parade"
+      data-parade={celebration}
+    >
       <p className="sr-only" role="status">
-        {paradeAnnouncement(name)}
+        {paradeAnnouncement(name, celebration)}
       </p>
-      <div className="parade-line" aria-hidden="true">
+      <div className={art ? 'parade-line has-strip' : 'parade-line'} aria-hidden="true">
         {art ? (
           <img className="parade-strip" src={art} alt="" draggable={false} />
         ) : (

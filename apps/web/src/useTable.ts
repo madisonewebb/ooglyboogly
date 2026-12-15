@@ -25,6 +25,7 @@ import { type Auth, reportError } from './api';
 import { errorText } from './errors';
 import { loadTint } from './tintPrefs';
 import { withPayoutBalance } from './shop/shopView';
+import { type RestedDice, restedDice } from './restedDice';
 import { store } from './storage';
 
 export type Connection = 'connecting' | 'open' | 'reconnecting' | 'lost';
@@ -47,6 +48,8 @@ export interface Table {
   seat: number | null;
   error: ErrorMessage | null;
   lastRoll: LiveRoll | null;
+  /** What the last finished turn left on the table. */
+  rested: RestedDice | null;
   /** Stickers sent in this session, newest last (only the last few are kept). */
   reactions: ReactionMessage[];
   /** Nudges sent in this session, newest last (only the last few are kept). */
@@ -239,6 +242,12 @@ export function useTable(auth: Auth): Table {
           setMoves(s.moves);
           setPayout(s.payout ?? null);
           setWallet(s.wallet ?? null);
+          // A lobby has no game: nothing from the last one may play into the next.
+          if (!s.setup) {
+            setLastRoll(null);
+            setReactions([]);
+            setNudges([]);
+          }
         });
         room.onMessage(MSG_LOBBY, (l: Lobby) => setLobby(l));
         room.onMessage(MSG_MOVE, ({ index, move, tumble }: MoveMessage) => {
@@ -278,6 +287,10 @@ export function useTable(auth: Auth): Table {
     () => (snapshot?.setup ? replay(snapshot.setup, moves) : null),
     [snapshot, moves],
   );
+  const rested = useMemo(
+    () => (snapshot?.setup ? restedDice(snapshot.setup, moves) : null),
+    [snapshot, moves],
+  );
   const seat = useMemo(() => {
     const i = lobby?.seats.findIndex((s) => s.user.id === auth.user.id) ?? -1;
     return i < 0 ? null : i;
@@ -297,6 +310,7 @@ export function useTable(auth: Auth): Table {
     seat,
     error,
     lastRoll,
+    rested,
     reactions,
     nudges,
     payout,

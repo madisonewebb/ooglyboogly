@@ -56,6 +56,13 @@ interface Props {
   shake?: { start: number } | null;
   /** What the player whose tray this is has on: their dice skin and cauldron brew. */
   equipped?: Equipped | undefined;
+  /**
+   * Set while the dice shown are left over from an earlier turn: they sit dimmed under this
+   * caption, and this turn's dice still read as not rolled.
+   */
+  resting?: string | null;
+  /** Keep the tray landscape on a narrow screen (the lobby, where it is only a picture). */
+  wide?: boolean;
 }
 
 const PIP_SPOTS: Record<number, number[]> = {
@@ -95,11 +102,14 @@ export function DiceTray({
   rolling,
   shake = null,
   equipped,
+  resting = null,
+  wide = false,
 }: Props) {
   const { prefs, theme, reducedMotion } = usePrefs();
   const three = hasWebGL();
   // A portrait phone is narrow and tall: lay the tray on its side, so the dice stack and grow.
-  const tall = useMatches(TALL_STAGE_QUERY);
+  const narrow = useMatches(TALL_STAGE_QUERY);
+  const tall = narrow && !wide;
   const [plan, setPlan] = useState<RollPlan | null>(null);
   const [hops, setHops] = useState<HopPlan[]>([]);
   const [slots, setSlots] = useState<{ tray: SlotRect[]; shelf: SlotRect[] } | null>(null);
@@ -302,7 +312,7 @@ export function DiceTray({
 
   return (
     <div
-      className={`dice-stage${flat ? ' flat' : ''}${loading ? ' loading' : ''}`}
+      className={`dice-stage${flat ? ' flat' : ''}${loading ? ' loading' : ''}${resting ? ' resting' : ''}`}
       data-testid="dice-tray"
       onClick={skip}
       style={{
@@ -319,7 +329,8 @@ export function DiceTray({
       )}
       <div className="die-buttons">
         {[0, 1, 2, 3, 4].map((i) => {
-          const value = values[i] ?? null;
+          const face = values[i] ?? null;
+          const value = resting ? null : face;
           const isHeld = held[i] ?? false;
           const label =
             value === null
@@ -355,11 +366,12 @@ export function DiceTray({
                   : { order: isHeld ? seats[i]! : 10 + i }
               }
             >
-              {!three && <FlatFace value={rolling && !isHeld ? null : value} />}
+              {!three && <FlatFace value={rolling && !isHeld ? null : face} />}
             </button>
           );
         })}
       </div>
+      {resting && <p className="resting-note">{resting}</p>}
       {party !== null && (
         <div className="celebrate" aria-hidden="true">
           <Sparkles colors={[hue, 'var(--accent)', 'var(--strong)', 'var(--on-band)']} count={30} />
