@@ -116,6 +116,9 @@ common item takes about three games with one win.
   `apps/web/src/art/celebrations/catParade/`. To add or redo art, follow
   `docs/specs/shop-art-prompts.md`, drop the pictures in `art-inbox/` (not committed) and run
   `node import-art.mjs` in `e2e/`: it cuts out the flat background and fits each picture.
+- **Picture dice**: some dice skins wear a picture (`apps/web/src/art/dice/`), one square cut from a
+  sample sheet by the same tool. The prompt and steps are at the end of
+  `docs/specs/shop-art-prompts.md`.
 - **Shop pictures**: each dice skin and brew has a rendered picture in `apps/web/src/art/shop/`.
   After adding or changing one, run `e2e/shop-pictures.mjs` (the steps are at the top of the file).
 - **Guests** can shop only where `GUEST_LOGIN` is on (local dev and e2e).

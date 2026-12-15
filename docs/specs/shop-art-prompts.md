@@ -1,6 +1,7 @@
 # Shop art prompts (Nano Banana)
 
-Art for the next shop items. Dice skins and brews are drawn in code and need none.
+Art for the next shop items. Brews and most dice skins are drawn in code and need none; the
+[picture dice](#picture-dice) at the end come from a sheet of flat squares.
 
 ## How to make one
 
@@ -109,3 +110,26 @@ Save as `catParade.png`. Use the style block but change "square 1:1" to "wide 21
 ```text
 A single row of five little cats marching from left to right, all facing right, evenly spaced, paws on one shared baseline at the bottom: a black cat beating a tiny drum, a grey cat in a small witch hat, a cream cat waving a lavender flag, a ginger cat with a dusty pink bow, and a black cat carrying a paper lantern. Each looks delighted.
 ```
+
+## Picture dice
+
+A picture dice skin wears one square picture on all six faces; the game draws the raised pips and
+the shine on top. One prompt makes a sheet of nine to choose from. Do not attach the stickers (the
+model copies their white border), and there is no theme to keep to.
+
+```text
+Create a sample sheet of 9 completely different surface designs, arranged in a 3 by 3 grid of equal squares with plain white gaps between them. Be bold and surprising: choose your own themes, materials, art styles and colors, and make all nine unlike each other. Anything goes: stone, fabric, paintings, nature, space, food, retro patterns, or something I wouldn't think of.
+
+Each square is a flat swatch seen perfectly straight on, filled edge to edge, that will be wrapped around a small object in a game. So in every square: no objects in perspective, no shadows, no shine or glare, no frame, no text or numbers, and no dots or small round spots. Use large simple shapes that still read when the square is only 100 pixels wide. Make each square either mostly light or mostly dark, not a mix of both, and keep its middle calm. Make the image as high resolution as you can.
+```
+
+For another batch, reply `9 more, all completely different from the ones so far.`
+
+To add a skin from a sheet:
+
+1. Save the sheet as `art-inbox/dice-sheet-<n>.png` (or `.webp`).
+2. In `e2e/import-art.mjs`, give the skin its sheet and square (1 to 9, left to right, top to bottom),
+   then run `node import-art.mjs <id>` in `e2e/`.
+3. Add the skin to `packages/shared/src/catalog.ts` and `cosmetics/skins/skins.ts`, choosing a pip
+   color that stands out from the picture.
+4. Render its shop picture: `node shop-pictures.mjs <lab build> <id>`.

@@ -69,6 +69,25 @@ export const DICE_SKINS: readonly Item[] = [
     'Starry navy dice whose gold pips flare on a Yatzy.',
     true,
   ),
+  // Picture skins: each wears a picture from apps/web/src/art/dice/.
+  item('diceSkin', 'retroWaves', 'Retro Waves', 'common', 'Cream with groovy orange waves.', true),
+  item('diceSkin', 'tidewater', 'Tidewater', 'spooky', 'Deep navy with teal ribbons adrift.', true),
+  item(
+    'diceSkin',
+    'copperLattice',
+    'Copper Lattice',
+    'spooky',
+    'Copper lines on dark bottle green.',
+    true,
+  ),
+  item(
+    'diceSkin',
+    'blackGold',
+    'Black Gold',
+    'legendary',
+    'Gold-veined black stone whose pips glint on a Yatzy.',
+    true,
+  ),
 ];
 
 export const BREWS: readonly Item[] = [

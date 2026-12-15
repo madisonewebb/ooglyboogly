@@ -3,7 +3,7 @@
  * Run it after adding or changing one:
  *
  *   VITE_LAB=1 pnpm --filter @rollhouse/web exec vite build --outDir /tmp/lab
- *   cd e2e && node shop-pictures.mjs /tmp/lab
+ *   cd e2e && node shop-pictures.mjs /tmp/lab [id ...]      (no ids: every skin and brew)
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -17,8 +17,11 @@ if (!existsSync(path.join(build, 'index.html'))) throw new Error('Give the path 
 mkdirSync(out, { recursive: true });
 
 const catalog = readFileSync(path.join(here, '../packages/shared/src/catalog.ts'), 'utf8');
+const only = process.argv.slice(3);
 const ids = (slot) =>
-  [...catalog.matchAll(new RegExp(`item\\(\\s*'${slot}',\\s*'(\\w+)'`, 'g'))].map((m) => m[1]);
+  [...catalog.matchAll(new RegExp(`item\\(\\s*'${slot}',\\s*'(\\w+)'`, 'g'))]
+    .map((m) => m[1])
+    .filter((id) => !only.length || only.includes(id));
 
 const TYPES = {
   '.html': 'text/html',

@@ -100,7 +100,9 @@ describe('shopSections', () => {
 
   it('shows the prices from the catalog tiers', () => {
     expect(sections[0]!.entries.map((e) => e.price)).toEqual([40, 40, 40, 40]);
-    expect(sections[1]!.entries.map((e) => e.price)).toEqual([40, 40, 40, 100, 100, 100, 300, 300]);
+    expect(sections[1]!.entries.map((e) => e.price)).toEqual([
+      40, 40, 40, 100, 100, 100, 300, 300, 40, 100, 100, 300,
+    ]);
     expect(sections[3]!.entries.map((e) => e.price)).toEqual([
       PRICES.celebration.spooky,
       PRICES.celebration.spooky,

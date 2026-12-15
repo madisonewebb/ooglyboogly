@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { domeGeometry, glazeMaterial, porcelainMaterial } from '../../dice/dieModel';
 import { setStar, starPoints, touchStars } from '../brews/particles';
-import { SKINS, type SkinId, type SkinLook } from './skins';
+import { SKIN_ART, SKINS, type SkinId, type SkinLook } from './skins';
 import { glowTexture, grainTexture, starsTexture } from './skinTextures';
 
 /** Hover raises a die's glow by this much; the porcelain default has always done so. */
@@ -128,7 +128,13 @@ export class SkinRig {
   private readonly last = [0, 1, 2, 3, 4].map(() => new THREE.Vector3());
   private readonly textures: THREE.Texture[] = [];
 
-  constructor(skin: SkinId | null, colors: { die: string; pip: string }, rich: boolean) {
+  /** `redraw` is called when a picture skin's picture arrives, after the dice are first drawn. */
+  constructor(
+    skin: SkinId | null,
+    colors: { die: string; pip: string },
+    rich: boolean,
+    redraw?: () => void,
+  ) {
     if (!skin) {
       this.look = null;
       this.body = [0, 1, 2, 3, 4].map(() => porcelainMaterial(colors.die, rich));
@@ -139,9 +145,10 @@ export class SkinRig {
     const look = SKINS[skin];
     this.look = look;
     const textures = { grain: grainTexture, glow: glowTexture, stars: starsTexture };
-    const map = look.texture ? textures[look.texture]() : null;
+    const map = look.texture && look.texture !== 'picture' ? textures[look.texture]() : null;
     if (map) this.textures.push(map);
     this.body = [0, 1, 2, 3, 4].map(() => bodyMaterial(look, skin, rich, map));
+    if (look.texture === 'picture') this.loadPicture(skin, redraw);
     if (look.eyes) {
       this.gaze = [0, 1, 2, 3, 4].map(() => ({ value: new THREE.Vector3(0, 0, 1) }));
       const white = () =>
@@ -163,6 +170,27 @@ export class SkinRig {
       this.pip = [0, 1, 2, 3, 4].map(() => pipMaterial(look, rich));
       this.stars = starPoints(5, 'star', '#FFE7A0');
     }
+  }
+
+  /**
+   * The dice wear the skin's plain body color until the picture arrives: an image that is still
+   * loading would draw them black. The picture also lights the hover glow, so it keeps its colors.
+   */
+  private loadPicture(skin: SkinId, redraw?: () => void) {
+    const url = SKIN_ART[skin];
+    if (!url) return;
+    const picture = new THREE.TextureLoader().load(url, () => {
+      for (const m of this.body) {
+        m.map = m.emissiveMap = picture;
+        m.color.set('#FFFFFF');
+        m.emissive.set('#FFFFFF');
+        m.needsUpdate = true;
+      }
+      redraw?.();
+    });
+    picture.colorSpace = THREE.SRGBColorSpace;
+    picture.anisotropy = 4;
+    this.textures.push(picture);
   }
 
   /** The body's emissive strength: resting glow, hover, and the moonstone's slow breath. */

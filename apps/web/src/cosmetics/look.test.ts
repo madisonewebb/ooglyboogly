@@ -2,7 +2,7 @@ import { BREWS as CATALOG_BREWS, DICE_SKINS } from '@rollhouse/shared';
 import { describe, expect, it } from 'vitest';
 import { BREW_IDS, BREWS, brewOf } from './brews/brews';
 import { DEFAULT_LOOK, lookOf, resolveEquipped } from './look';
-import { SKIN_IDS, SKINS, skinOf } from './skins/skins';
+import { SKIN_ART, SKIN_IDS, SKINS, skinOf } from './skins/skins';
 
 describe('definitions match the catalog', () => {
   it('draws every dice skin the catalog sells, and nothing else', () => {
@@ -15,8 +15,16 @@ describe('definitions match the catalog', () => {
     expect(Object.keys(BREWS).sort()).toEqual([...BREW_IDS].sort());
   });
 
-  it('marks all nine skins and brews of this spec available', () => {
-    for (const i of [...DICE_SKINS, ...CATALOG_BREWS]) expect(i.available).toBe(true);
+  it('sells every skin and brew drawn in code', () => {
+    const drawn = DICE_SKINS.filter((i) => SKINS[i.id as keyof typeof SKINS].texture !== 'picture');
+    for (const i of [...drawn, ...CATALOG_BREWS]) expect(i.available).toBe(true);
+  });
+
+  it('sells a picture skin only once its picture is in the game', () => {
+    for (const i of DICE_SKINS) {
+      const id = i.id as keyof typeof SKINS;
+      if (SKINS[id].texture === 'picture') expect(i.available, id).toBe(SKIN_ART[id] !== undefined);
+    }
   });
 
   it('gives every skin one distinguishing feature or color', () => {

@@ -10,6 +10,10 @@ export const SKIN_IDS = [
   'pumpkin',
   'amethyst',
   'midnight',
+  'retroWaves',
+  'tidewater',
+  'copperLattice',
+  'blackGold',
 ] as const;
 export type SkinId = (typeof SKIN_IDS)[number];
 
@@ -25,8 +29,11 @@ export interface SkinLook {
   glow: number;
   pipRoughness: number;
   pipMetalness: number;
-  /** A canvas texture on the body: ivory grain, a soft inner glow on each face, or lit specks. */
-  texture: 'grain' | 'glow' | 'stars' | null;
+  /**
+   * A texture on the body: ivory grain, a soft inner glow on each face, lit specks, or a painted
+   * picture from art/dice/ (the same one on all six faces, with `body` showing until it loads).
+   */
+  texture: 'grain' | 'glow' | 'stars' | 'picture' | null;
   /** Pips are googly eyes that follow the camera and the roll. */
   eyes: boolean;
   /** Pips flare on a Yatzy. */
@@ -156,7 +163,78 @@ export const SKINS: Record<SkinId, SkinLook> = {
     glint: true,
     idle: false,
   },
+  retroWaves: {
+    body: '#FBEBBE',
+    pip: '#5B2C1C',
+    roughness: 0.35,
+    metalness: 0,
+    clearcoat: 0.8,
+    emissive: '#FBEBBE',
+    glow: 0.05,
+    pipRoughness: 0.25,
+    pipMetalness: 0,
+    texture: 'picture',
+    eyes: false,
+    glint: false,
+    idle: false,
+  },
+  tidewater: {
+    body: '#1F2A44',
+    pip: '#F2EEDF',
+    roughness: 0.2,
+    metalness: 0,
+    clearcoat: 1,
+    emissive: '#1F2A44',
+    glow: 0.05,
+    pipRoughness: 0.25,
+    pipMetalness: 0,
+    texture: 'picture',
+    eyes: false,
+    glint: false,
+    idle: false,
+  },
+  copperLattice: {
+    body: '#283C39',
+    pip: '#F5DCC0',
+    roughness: 0.25,
+    metalness: 0,
+    clearcoat: 1,
+    emissive: '#283C39',
+    glow: 0.05,
+    pipRoughness: 0.25,
+    pipMetalness: 0,
+    texture: 'picture',
+    eyes: false,
+    glint: false,
+    idle: false,
+  },
+  blackGold: {
+    body: '#1E1E1F',
+    pip: '#F7EBC8',
+    roughness: 0.15,
+    metalness: 0,
+    clearcoat: 1,
+    emissive: '#1E1E1F',
+    glow: 0.05,
+    pipRoughness: 0.25,
+    pipMetalness: 0.5,
+    texture: 'picture',
+    eyes: false,
+    glint: true,
+    idle: false,
+  },
 };
+
+/** The painted picture of each picture skin that has one yet. */
+export const SKIN_ART: Partial<Record<SkinId, string>> = Object.fromEntries(
+  Object.entries(
+    import.meta.glob<string>('../../art/dice/*.webp', {
+      eager: true,
+      query: '?url',
+      import: 'default',
+    }),
+  ).map(([file, url]) => [file.slice(file.lastIndexOf('/') + 1, -'.webp'.length), url]),
+);
 
 export const isSkinId = (v: unknown): v is SkinId =>
   typeof v === 'string' && (SKIN_IDS as readonly string[]).includes(v);

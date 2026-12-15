@@ -382,8 +382,14 @@ function Dice({
   const reduced = look?.reduced ?? false;
   // The rig builds the materials: porcelain with no skin, as ever.
   const rig = useMemo(
-    () => new SkinRig(skin, { die: colors.die, pip: colors.pip }, renderQuality() === 'high'),
-    [skin, colors.die, colors.pip],
+    () =>
+      new SkinRig(
+        skin,
+        { die: colors.die, pip: colors.pip },
+        renderQuality() === 'high',
+        invalidate,
+      ),
+    [skin, colors.die, colors.pip, invalidate],
   );
   const materials = rig.body;
   useEffect(() => () => rig.dispose(), [rig]);

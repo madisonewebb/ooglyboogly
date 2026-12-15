@@ -3,12 +3,14 @@
  *
  *   sticker packs      apps/web/src/art/stickers/packs/<id>.webp   256x256, background cut out
  *   Cat Parade strip   apps/web/src/art/celebrations/catParade/parade.webp
+ *   picture dice       apps/web/src/art/dice/<id>.webp             one square of a sample sheet
  *
  * Run it from e2e/ after dropping new pictures in art-inbox/ (git-ignored):
  *
  *   node import-art.mjs [name ...]      (no names: every picture it knows)
  *
- * The pictures arrive on a flat pink background with a white die-cut border. The background is
+ * Picture dice come as sheets of squares with white gaps between them (art-inbox/dice-sheet-1.png
+ * or .webp), and each skin is one of the squares. The other pictures arrive on a flat pink background with a white die-cut border. The background is
  * found by flood fill from the edges (nothing inside the white border is reached), and the soft
  * edge between white and pink becomes partial transparency, so no pink fringe is left.
  */
@@ -38,6 +40,14 @@ const STICKERS = [
   'snowCat',
 ];
 
+/** The picture dice: which sheet, and which square of it, counting from the top left. */
+const DICE = {
+  retroWaves: ['dice-sheet-1', 6],
+  tidewater: ['dice-sheet-1', 3],
+  copperLattice: ['dice-sheet-1', 9],
+  blackGold: ['dice-sheet-1', 1],
+};
+
 /** Where each picture goes, and how it is fitted. */
 const JOBS = {
   ...Object.fromEntries(
@@ -47,6 +57,12 @@ const JOBS = {
     ]),
   ),
   catParade: { out: 'celebrations/catParade/parade.webp', fit: { height: 336, margin: 4 } },
+  ...Object.fromEntries(
+    Object.entries(DICE).map(([id, [from, square]]) => [
+      id,
+      { out: `dice/${id}.webp`, from, square },
+    ]),
+  ),
 };
 
 const wanted = process.argv.slice(2);
@@ -208,24 +224,73 @@ function cutOut({ src, fit }) {
   })();
 }
 
+/** Runs in the browser: one square of a sheet, found by the white gaps around it, as WebP. */
+function cutSquare({ src, square }) {
+  return (async () => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    const white = (x, y) => {
+      const i = (y * c.width + x) * 4;
+      return Math.min(d[i], d[i + 1], d[i + 2]) > 244;
+    };
+    // The stretches of lines that are not white all the way along: the columns, then the rows.
+    const runs = (length, across, isWhite) => {
+      const found = [];
+      let start = null;
+      for (let a = 0; a <= length; a++) {
+        let blank = true;
+        for (let b = 0; blank && a < length && b < across; b++) blank = isWhite(a, b);
+        if (!blank && start === null) start = a;
+        if (blank && start !== null) {
+          if (a - start > length / 8) found.push([start, a]);
+          start = null;
+        }
+      }
+      return found;
+    };
+    const cols = runs(c.width, c.height, white);
+    const rows = runs(c.height, c.width, (y, x) => white(x, y));
+    const [x0, x1] = cols[(square - 1) % cols.length];
+    const [y0, y1] = rows[Math.floor((square - 1) / cols.length)];
+    // A couple of pixels in from each side, so no white edge is left. Never scaled up.
+    const w = x1 - x0 - 4;
+    const h = y1 - y0 - 4;
+    const out = document.createElement('canvas');
+    out.width = out.height = Math.min(512, w, h);
+    const o = out.getContext('2d');
+    o.imageSmoothingQuality = 'high';
+    o.drawImage(c, x0 + 2, y0 + 2, w, h, 0, 0, out.width, out.height);
+    return { url: out.toDataURL('image/webp', 0.92), size: [out.width, out.height] };
+  })();
+}
+
 for (const name of names) {
-  const file = path.join(inbox, `${name}.png`);
-  if (!existsSync(file)) {
-    console.log(`${name}: not in art-inbox/, skipped`);
+  const job = JOBS[name];
+  const from = job.from ?? name;
+  const type = ['png', 'webp'].find((t) => existsSync(path.join(inbox, `${from}.${t}`)));
+  if (!type) {
+    console.log(`${name}: ${from} is not in art-inbox/, skipped`);
     continue;
   }
-  const png = readFileSync(file);
-  const job = JOBS[name];
-  const result = await page.evaluate(cutOut, {
-    src: `data:image/png;base64,${png.toString('base64')}`,
-    fit: job.fit,
-  });
+  const picture = readFileSync(path.join(inbox, `${from}.${type}`));
+  const src = `data:image/${type};base64,${picture.toString('base64')}`;
+  const result = job.square
+    ? await page.evaluate(cutSquare, { src, square: job.square })
+    : await page.evaluate(cutOut, { src, fit: job.fit });
   const dest = path.join(art, job.out);
   mkdirSync(path.dirname(dest), { recursive: true });
   const bytes = Buffer.from(result.url.split(',')[1], 'base64');
   writeFileSync(dest, bytes);
   console.log(
-    `${name}: ${result.size.join('x')}, ${(bytes.length / 1024).toFixed(0)} KB (background pink ${result.bgPink.toFixed(0)})`,
+    `${name}: ${result.size.join('x')}, ${(bytes.length / 1024).toFixed(0)} KB` +
+      (job.square ? '' : ` (background pink ${result.bgPink.toFixed(0)})`),
   );
 }
 
