@@ -6,7 +6,8 @@ import { usePrefs } from '../theme/prefs';
 import { playCelebrate, playHop, playImpact, playRattle, playSettle } from '../sound';
 import { Sparkles } from '../Sparkles';
 import type { SceneProps, SlotRect } from './DiceScene';
-import { STAGE_ASPECT } from './framing';
+import { useMatches } from '../useMatches';
+import { STAGE_ASPECT, TALL_STAGE_ASPECT } from './framing';
 import { loadTumbles, tumblesNow } from './loadTumbles';
 import { holdOrder, shelfSeats } from './holdOrder';
 import type { Quat } from './quat';
@@ -24,6 +25,9 @@ import { CUP, PATHS_PER_COUNT } from './tumbleFormat';
 import { hasWebGL } from './webgl';
 
 const DiceScene = lazy(() => import('./DiceScene'));
+
+/** Portrait phones: narrow enough that a row of five dice is small. Matches the phone rules in styles.css. */
+const TALL_STAGE_QUERY = '(max-width: 30rem)';
 
 /** A roll to animate: one per roll move, from the live message stream. */
 export interface RollEvent {
@@ -52,6 +56,13 @@ interface Props {
   shake?: { start: number } | null;
   /** What the player whose tray this is has on: their dice skin and cauldron brew. */
   equipped?: Equipped | undefined;
+  /**
+   * Set while the dice shown are left over from an earlier turn: they sit dimmed under this
+   * caption, and this turn's dice still read as not rolled.
+   */
+  resting?: string | null;
+  /** Keep the tray landscape on a narrow screen (the lobby, where it is only a picture). */
+  wide?: boolean;
 }
 
 const PIP_SPOTS: Record<number, number[]> = {
@@ -91,9 +102,14 @@ export function DiceTray({
   rolling,
   shake = null,
   equipped,
+  resting = null,
+  wide = false,
 }: Props) {
   const { prefs, theme, reducedMotion } = usePrefs();
   const three = hasWebGL();
+  // A portrait phone is narrow and tall: lay the tray on its side, so the dice stack and grow.
+  const narrow = useMatches(TALL_STAGE_QUERY);
+  const tall = narrow && !wide;
   const [plan, setPlan] = useState<RollPlan | null>(null);
   const [hops, setHops] = useState<HopPlan[]>([]);
   const [slots, setSlots] = useState<{ tray: SlotRect[]; shelf: SlotRect[] } | null>(null);
@@ -287,6 +303,7 @@ export function DiceTray({
     rests: restsNow,
     look: { ...lookOf(equipped), reduced: reducedMotion },
     onSlots: setSlots,
+    tall,
   };
   // Flat layout without WebGL, and while the 3D scene loads.
   const flat = !three || !slots;
@@ -295,10 +312,13 @@ export function DiceTray({
 
   return (
     <div
-      className={`dice-stage${flat ? ' flat' : ''}${loading ? ' loading' : ''}`}
+      className={`dice-stage${flat ? ' flat' : ''}${loading ? ' loading' : ''}${resting ? ' resting' : ''}`}
       data-testid="dice-tray"
       onClick={skip}
-      style={{ ['--hue' as string]: hue, ['--stage-aspect' as string]: STAGE_ASPECT }}
+      style={{
+        ['--hue' as string]: hue,
+        ['--stage-aspect' as string]: tall ? TALL_STAGE_ASPECT : STAGE_ASPECT,
+      }}
     >
       {three && (
         <div className="scene">
@@ -309,7 +329,8 @@ export function DiceTray({
       )}
       <div className="die-buttons">
         {[0, 1, 2, 3, 4].map((i) => {
-          const value = values[i] ?? null;
+          const face = values[i] ?? null;
+          const value = resting ? null : face;
           const isHeld = held[i] ?? false;
           const label =
             value === null
@@ -345,11 +366,12 @@ export function DiceTray({
                   : { order: isHeld ? seats[i]! : 10 + i }
               }
             >
-              {!three && <FlatFace value={rolling && !isHeld ? null : value} />}
+              {!three && <FlatFace value={rolling && !isHeld ? null : face} />}
             </button>
           );
         })}
       </div>
+      {resting && <p className="resting-note">{resting}</p>}
       {party !== null && (
         <div className="celebrate" aria-hidden="true">
           <Sparkles colors={[hue, 'var(--accent)', 'var(--strong)', 'var(--on-band)']} count={30} />

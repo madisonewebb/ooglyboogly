@@ -36,7 +36,7 @@ describe('the reaction picker', () => {
       </WalletContext.Provider>,
     );
     expect(html).toContain('hotbar-slot');
-    expect(html).toContain('Cheering (1)');
+    expect(html).toContain('Cheering (Shift+1)');
     expect(html).not.toContain('hotbar-editor');
   });
 

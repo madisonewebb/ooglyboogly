@@ -6,6 +6,13 @@
 
 export type Hat = 'witch' | 'bow' | 'party' | undefined;
 
+/** The celebrations that march a parade across the screen. */
+export const PARADES = ['ghostParade', 'catParade'] as const;
+export type ParadeId = (typeof PARADES)[number];
+export const isParade = (v: unknown): v is ParadeId => (PARADES as readonly unknown[]).includes(v);
+
+const MARCHERS: Record<ParadeId, string> = { ghostParade: 'ghost', catParade: 'cat' };
+
 export interface ParadeGhost {
   index: number;
   hat: Hat;
@@ -45,6 +52,6 @@ export function paradeDuration(count = 7, reduced = false): number {
 }
 
 /** What a screen reader hears. */
-export function paradeAnnouncement(name: string): string {
-  return `Yatzy! ${name}'s ghost parade marches by.`;
+export function paradeAnnouncement(name: string, which: ParadeId = 'ghostParade'): string {
+  return `Yatzy! ${name}'s ${MARCHERS[which]} parade marches by.`;
 }

@@ -4,11 +4,13 @@
  */
 import type { Equipped } from '@rollhouse/shared';
 import { type CelebrationMemo, celebrationStep, type GameEvent } from './events';
+import { isParade, type ParadeId } from './paradePlan';
 
-/** A parade to play: whose Yatzy it is, and a nonce so a second parade restarts the first. */
+/** A parade to play: whose Yatzy it is, which one they wear, and a nonce so a second parade restarts the first. */
 export interface ParadeCue {
   player: number;
   id: number;
+  celebration: ParadeId;
 }
 
 export interface StageState {
@@ -24,15 +26,14 @@ export type EquippedOf = (player: number) => Equipped;
 
 /**
  * Folds one event into the stage: the parade fires when the player who got the
- * Yatzy has the ghost parade on. `parade` is set only by the step that fires
+ * Yatzy has a parade on (the ghost parade or the cat parade). `parade` is set only by the step that fires
  * it, so it can never fire twice.
  */
 export function stageStep(state: StageState, event: GameEvent, equippedOf: EquippedOf): StageState {
   const nonce = state.nonce + 1;
   const step = celebrationStep(event, state.memo);
+  const worn = equippedOf(event.player).celebration;
   const parade: ParadeCue | null =
-    step.fire && equippedOf(event.player).celebration === 'ghostParade'
-      ? { player: event.player, id: nonce }
-      : null;
+    step.fire && isParade(worn) ? { player: event.player, id: nonce, celebration: worn } : null;
   return { parade, memo: step.memo, nonce };
 }

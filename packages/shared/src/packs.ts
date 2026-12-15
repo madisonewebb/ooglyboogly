@@ -21,6 +21,12 @@ export const PACK_STICKER_IDS = [
   'foresaw',
   'moonMood',
   'broom',
+  'soClose',
+  'yourTurn',
+  'gasp',
+  'cocoa',
+  'tangled',
+  'snowCat',
 ] as const;
 export type PackStickerId = (typeof PACK_STICKER_IDS)[number];
 
@@ -59,6 +65,24 @@ export const STICKER_PACKS: readonly StickerPack[] = [
     available: true,
     stickers: ['foresaw', 'moonMood', 'broom'],
   },
+  {
+    id: 'tableTalk',
+    name: 'Table Talk',
+    blurb: 'For mid-game: a ghost that was so close, one who is done waiting, and one who gasped.',
+    rarity: 'common',
+    price: PACK_PRICE,
+    available: true,
+    stickers: ['soClose', 'yourTurn', 'gasp'],
+  },
+  {
+    id: 'winterHaunt',
+    name: 'Winter Haunt',
+    blurb: 'A ghost with cocoa, one lost in fairy lights and a cat asleep in a witch hat.',
+    rarity: 'common',
+    price: PACK_PRICE,
+    available: true,
+    stickers: ['cocoa', 'tangled', 'snowCat'],
+  },
 ];
 
 /** The pack that holds this sticker, or undefined for a default (free) sticker. */
@@ -82,11 +106,12 @@ export interface ShopEntry {
 }
 
 /**
- * Whether sticker packs are for sale. They are switched off for now (the shop sells gear only), but
- * everything else about them stays: anyone who already owns a pack keeps its stickers in the picker,
- * and turning this on brings the packs back into the shop. Tests use `entryWithPacks` below.
+ * Whether sticker packs are for sale. They were switched off while their art was placeholder
+ * vector, and are back on now that the real pictures are in. Turning this off again takes the packs
+ * out of the shop but leaves everything else: anyone who owns a pack keeps its stickers in the
+ * picker. Tests use `entryWithPacks` below, which finds packs either way.
  */
-export const PACKS_FOR_SALE = false;
+export const PACKS_FOR_SALE = true;
 
 const CATALOG_ENTRIES: readonly ShopEntry[] = CATALOG.map((i): ShopEntry => ({
   id: i.id,

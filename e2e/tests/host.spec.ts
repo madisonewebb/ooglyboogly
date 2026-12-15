@@ -48,4 +48,10 @@ test('the host can skip a turn that has stalled, and end the game early with no 
   await expect(page.locator('.standing')).toHaveCount(2);
   await expect(page.getByTestId('coin-line')).toHaveCount(0);
   await expect(page.getByTestId('coin-balance')).toHaveCount(0);
+
+  // Another game, without anyone relaunching. Mom has gone, so the lobby has just the host.
+  await page.getByRole('button', { name: 'Play again' }).click();
+  await expect(page.getByRole('heading', { name: /At the table \(1/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await playTurn(page);
 });

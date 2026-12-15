@@ -1,0 +1,284 @@
+/*
+ * Results: one card to keep. The winner on the plum band, then the scores, a column per player
+ * (or a row each from five players), with the winner's column washed.
+ */
+main.screen.results {
+  max-width: 44rem;
+  padding-top: 1rem;
+}
+
+.score-card {
+  container: score / inline-size;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--pad);
+  box-shadow: var(--shadow-md);
+}
+
+.winner-banner {
+  position: relative;
+  padding: 1.4rem 1rem 1.1rem;
+  text-align: center;
+  background: var(--band);
+  color: var(--on-band);
+}
+
+.winner-banner .wordmark {
+  position: relative;
+  margin: 0;
+  font-size: clamp(2.1rem, 9cqi, 2.8rem);
+  color: var(--on-band);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.winner-banner .when {
+  position: relative;
+  margin: 0.25rem 0 0;
+}
+
+.score-card .early-note {
+  padding: 0.7rem 1rem 0;
+}
+
+.score-columns {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-columns th,
+.score-columns td {
+  padding: 0.5rem 0.25rem;
+  text-align: center;
+  border-top: 1px solid var(--rule);
+}
+
+.score-columns thead th,
+.score-columns thead td {
+  padding-top: 1.7rem;
+  vertical-align: top;
+  border-top: 0;
+}
+
+/* The label column. */
+.score-columns tr > :first-child {
+  width: 5.4rem;
+  padding-left: 0.75rem;
+  text-align: left;
+  font-family: var(--display);
+  font-weight: 600;
+  color: var(--quiet);
+}
+
+.score-columns td small {
+  display: block;
+  color: var(--quiet);
+  font-size: 1.0625rem;
+}
+
+.score-columns .score-name {
+  display: block;
+  margin-top: 0.4rem;
+  font-family: var(--display);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+  color: var(--ink);
+}
+
+.score-columns .score-totals td {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(1.25rem, 7cqi, 2.1rem);
+  color: var(--ink);
+}
+
+.score-columns .top {
+  background: var(--option);
+  color: var(--on-option);
+}
+
+.score-columns .top .score-name,
+.score-columns .score-totals td.top,
+.score-columns td.top small {
+  color: var(--on-option);
+}
+
+.score-face {
+  position: relative;
+  display: inline-block;
+  flex: none;
+}
+
+.score-crown {
+  position: absolute;
+  top: -1.25rem;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  color: var(--strong);
+}
+
+.score-crown svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.score-rows {
+  margin: 0;
+  padding: 0.5rem 0;
+  list-style: none;
+}
+
+.score-rows li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem 0.6rem;
+}
+
+.score-rows li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.score-rows li.top {
+  background: var(--option);
+  color: var(--on-option);
+}
+
+.score-rows li.top .quiet {
+  color: var(--on-option);
+}
+
+.score-who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.score-rows .score-name {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.25rem;
+  overflow-wrap: break-word;
+}
+
+.score-sum {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-sum strong {
+  font-family: var(--display);
+  font-size: 2rem;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.score-rows li.top .score-sum strong {
+  color: var(--on-option);
+}
+
+.coin-summary {
+  display: grid;
+  gap: 0.15rem;
+  text-align: center;
+}
+
+.coin-summary p {
+  margin: 0;
+}
+
+.after-game {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.after-game .primary.big {
+  flex: 1 1 14rem;
+  max-width: 24rem;
+  width: auto;
+}
+
+.after-game button:not(.primary) {
+  flex: 0 1 auto;
+  min-height: 3.6rem;
+}
+
+.results .rematch {
+  margin: 0;
+  text-align: center;
+}
+
+.full-pads {
+  container: pads / inline-size;
+}
+
+.full-pads .segmented {
+  flex-wrap: wrap;
+}
+
+.pad-scroll {
+  overflow-x: auto;
+}
+
+.full-pads table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.full-pads th,
+.full-pads td {
+  padding: 0.3rem 0.15rem;
+  text-align: center;
+  border-top: 1px solid var(--rule);
+}
+
+.full-pads thead th,
+.full-pads thead td {
+  border-top: 0;
+}
+
+.full-pads tr > :first-child {
+  width: 7rem;
+  text-align: left;
+}
+
+.full-pads .sum {
+  font-weight: 800;
+}
+
+/* Narrow, or large text: the column headings are the card numbers alone. */
+@container pads (max-width: 26rem) {
+  .full-pads.many .card-word {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+}
+
+@container pads (max-width: 18rem) {
+  .full-pads .card-word {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .full-pads tr > :first-child {
+    width: auto;
+  }
+}

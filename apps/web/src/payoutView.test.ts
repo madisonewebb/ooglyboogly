@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PayoutMessage } from '@rollhouse/shared';
-import { balanceText, coinLine, coinLineFor, coinsText } from './payoutView';
+import { balanceText, coinLine, coinLineFor, coinsText, earnLine } from './payoutView';
 
 const seat = (userId: string, finish: number, win: number, yatzy: number) => ({
   userId,
@@ -27,17 +27,23 @@ describe('coinLine', () => {
   it('shows the total and every part that paid', () => {
     expect(coinLine(payout.seats[0]!)).toEqual({
       label: '+23 coins',
-      breakdown: 'finished 10, won 10, Yatzy 3',
+      breakdown: '10 for finishing, 10 for winning, 3 for a Yatzy',
     });
   });
 
   it('leaves out parts that paid nothing', () => {
-    expect(coinLine(payout.seats[1]!)).toEqual({ label: '+10 coins', breakdown: 'finished 10' });
-    expect(coinLine(seat('x', 3, 0, 1)).breakdown).toBe('finished 3, Yatzy 1');
+    expect(coinLine(payout.seats[1]!)).toEqual({
+      label: '+10 coins',
+      breakdown: '10 for finishing',
+    });
+    expect(coinLine(seat('x', 3, 0, 1)).breakdown).toBe('3 for finishing, 1 for a Yatzy');
   });
 
   it('says +1 coin for a solo game', () => {
-    expect(coinLine(seat('solo', 1, 0, 0))).toEqual({ label: '+1 coin', breakdown: 'finished 1' });
+    expect(coinLine(seat('solo', 1, 0, 0))).toEqual({
+      label: '+1 coin',
+      breakdown: '1 for finishing',
+    });
   });
 });
 
@@ -64,5 +70,17 @@ describe('balanceText', () => {
   it('shows nothing to a spectator or when there is no payout', () => {
     expect(balanceText({ ...payout, balance: null })).toBeNull();
     expect(balanceText(null)).toBeNull();
+  });
+});
+
+describe('earnLine', () => {
+  it('quotes what the game being set up will pay', () => {
+    expect(earnLine(3, 2)).toBe(
+      'This game pays 10 coins for finishing, 10 more for winning and 3 for a Yatzy.',
+    );
+    expect(earnLine(1, 4)).toBe(
+      'This game pays 3 coins for finishing, 3 more for winning and 1 for a Yatzy.',
+    );
+    expect(earnLine(5, 1)).toBe('Playing alone earns 1 coin.');
   });
 });

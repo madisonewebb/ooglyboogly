@@ -17,7 +17,7 @@ const yatzyRoll = (player: number): GameEvent => ({
 describe('stageStep', () => {
   it('fires the parade of the player who rolled a Yatzy, once', () => {
     const s = stageStep(START, yatzyRoll(0), equippedOf);
-    expect(s.parade).toEqual({ player: 0, id: 1 });
+    expect(s.parade).toEqual({ player: 0, id: 1, celebration: 'ghostParade' });
     // The score of that same Yatzy does not fire a second parade.
     const after = stageStep(
       s,
@@ -25,6 +25,15 @@ describe('stageStep', () => {
       equippedOf,
     );
     expect(after.parade).toBeNull();
+  });
+
+  it('fires the cat parade for a player who wears it', () => {
+    const cats: EquippedOf = (p) => (p === 3 ? { celebration: 'catParade' } : {});
+    expect(stageStep(START, yatzyRoll(3), cats).parade).toEqual({
+      player: 3,
+      id: 1,
+      celebration: 'catParade',
+    });
   });
 
   it('needs the celebration to be equipped by the player with the Yatzy', () => {

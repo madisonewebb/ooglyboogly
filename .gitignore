@@ -17,3 +17,6 @@ data/
 .DS_Store
 
 .claude/
+
+# Raw pictures waiting to be imported (see docs/specs/shop-art-prompts.md)
+art-inbox/

@@ -1,12 +1,20 @@
 import type { ReactNode } from 'react';
 import { STICKER_PACKS, type ShopEntry, type Slot } from '@rollhouse/shared';
+import { PARADE_ART } from '../cosmetics/celebrations/artIndex';
+import { GhostBody } from '../cosmetics/celebrations/GhostBody';
 import { STICKERS } from '../Reactions';
 
-/**
- * What a shop card shows of its item. Sticker packs show their real stickers.
- * The cosmetics are drawn by specs 03 and 04; until they are, each slot gets a
- * quiet line glyph in a plum frame, with no pretence that it is the item.
- */
+/** Rendered by `e2e/shop-pictures.mjs`: dice-<id>.webp and brew-<id>.webp. */
+const PICTURES = import.meta.glob<string>('../art/shop/*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+
+export const pictureOf = (slot: Slot, id: string): string | undefined =>
+  PICTURES[`../art/shop/${slot === 'diceSkin' ? 'dice' : 'brew'}-${id}.webp`];
+
+/** An item with no picture gets a quiet line glyph, with no pretence that it is the item. */
 const GLYPHS: Record<Slot, ReactNode> = {
   diceSkin: (
     <>
@@ -31,6 +39,7 @@ const GLYPHS: Record<Slot, ReactNode> = {
   ),
 };
 
+/** What a shop card shows of its item. */
 export function ItemPreview({ entry }: { entry: ShopEntry }) {
   if (entry.slot === null) {
     const pack = STICKER_PACKS.find((p) => p.id === entry.id);
@@ -39,6 +48,29 @@ export function ItemPreview({ entry }: { entry: ShopEntry }) {
         {pack?.stickers.map((id) => (
           <img key={id} src={STICKERS[id].art} alt="" width={64} height={64} />
         ))}
+      </div>
+    );
+  }
+  if (entry.available && entry.id === 'ghostParade') {
+    return (
+      <div className="item-preview preview-parade" aria-hidden="true">
+        {(['witch', 'bow', 'party'] as const).map((hat) => (
+          <svg key={hat} viewBox="0 -10 120 130" width="54" height="58">
+            <GhostBody hat={hat} />
+          </svg>
+        ))}
+      </div>
+    );
+  }
+  const picture = entry.available
+    ? entry.id === 'catParade'
+      ? PARADE_ART.catParade
+      : pictureOf(entry.slot, entry.id)
+    : undefined;
+  if (picture) {
+    return (
+      <div className="item-preview preview-picture" data-slot={entry.slot} aria-hidden="true">
+        <img src={picture} alt="" loading="lazy" />
       </div>
     );
   }

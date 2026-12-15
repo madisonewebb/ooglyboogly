@@ -20,15 +20,22 @@ import ooglyBoogly from './art/stickers/oogly_boogly_hex.webp';
 import sleeping from './art/stickers/sleeping_ghost.webp';
 import steamingGarbage from './art/stickers/steaming_garbage.webp';
 import sunglasses from './art/stickers/sunglasses_ghost.webp';
-import broom from './art/stickers/packs/broom.svg';
-import cackle from './art/stickers/packs/cackle.svg';
-import foresaw from './art/stickers/packs/foresaw.svg';
-import mischief from './art/stickers/packs/mischief.svg';
-import moonMood from './art/stickers/packs/moonMood.svg';
-import ribbit from './art/stickers/packs/ribbit.svg';
+import broom from './art/stickers/packs/broom.webp';
+import cackle from './art/stickers/packs/cackle.webp';
+import cocoa from './art/stickers/packs/cocoa.webp';
+import foresaw from './art/stickers/packs/foresaw.webp';
+import gasp from './art/stickers/packs/gasp.webp';
+import mischief from './art/stickers/packs/mischief.webp';
+import moonMood from './art/stickers/packs/moonMood.webp';
+import ribbit from './art/stickers/packs/ribbit.webp';
+import snowCat from './art/stickers/packs/snowCat.webp';
+import soClose from './art/stickers/packs/soClose.webp';
+import tangled from './art/stickers/packs/tangled.webp';
+import yourTurn from './art/stickers/packs/yourTurn.webp';
 import { useWallet } from './shop/WalletContext';
 import {
   DEFAULT_SLOTS,
+  digitOf,
   isTypingTarget,
   loadSlots,
   MAX_SLOTS,
@@ -48,13 +55,19 @@ export const STICKERS: Record<StickerId, { art: string; label: string }> = {
   ooglyBoogly: { art: ooglyBoogly, label: 'Oogly boogly!' },
   dontShitOnOnes: { art: dontShitOnOnes, label: "Don't shit on ones" },
   steamingGarbage: { art: steamingGarbage, label: 'Steaming garbage' },
-  // From the sticker packs in the shop. Placeholders until the Nano Banana art lands.
+  // From the sticker packs in the shop.
   cackle: { art: cackle, label: 'Cackle' },
   mischief: { art: mischief, label: 'Mischief' },
   ribbit: { art: ribbit, label: 'Ribbit' },
   foresaw: { art: foresaw, label: 'I foresaw this' },
   moonMood: { art: moonMood, label: 'Moon mood' },
   broom: { art: broom, label: 'Off I go' },
+  soClose: { art: soClose, label: 'So close' },
+  yourTurn: { art: yourTurn, label: 'Your turn' },
+  gasp: { art: gasp, label: 'Gasp' },
+  cocoa: { art: cocoa, label: 'Cocoa' },
+  tangled: { art: tangled, label: 'Tangled up' },
+  snowCat: { art: snowCat, label: 'Snow cat' },
 };
 
 /**
@@ -69,13 +82,18 @@ export function stickersFor(owned: readonly string[] | undefined): StickerId[] {
 /** How long a sticker floats before it's gone. */
 const FLOAT_MS = 2600;
 
-/** The hotbar: your favorite stickers in a row, one click (or key 1-9) each. */
+/**
+ * The hotbar: your favorite stickers in a row under the dice actions, one click (or Shift and
+ * 1-9) each. On a short, wide screen the row is tucked behind a Stickers button.
+ */
 export function ReactionPicker({ send }: { send: (type: string, body: unknown) => void }) {
   const stickers = stickersFor(useWallet()?.owned);
   const [saved, setSlots] = useState(loadSlots);
   // Only stickers you may send fill the bar (a pack you no longer own drops out).
   const slots = saved.filter((id) => stickers.includes(id));
   const [editing, setEditing] = useState(false);
+  // Only used where the row is tucked away (styles.css).
+  const [shown, setShown] = useState(false);
   const sendRef = useRef(send);
   sendRef.current = send;
 
@@ -86,32 +104,49 @@ export function ReactionPicker({ send }: { send: (type: string, body: unknown) =
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || isTypingTarget(e.target)) return;
-      if (!/^[1-9]$/.test(e.key)) return;
-      const id = slots[Number(e.key) - 1];
-      if (id) sendRef.current(MSG_REACT, { sticker: id });
+      if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (isTypingTarget(e.target)) return;
+      const n = digitOf(e);
+      const id = n === null ? undefined : slots[n - 1];
+      if (!id) return;
+      e.preventDefault();
+      sendRef.current(MSG_REACT, { sticker: id });
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, [slots]);
 
   return (
-    <div className="hotbar">
+    <div className={`hotbar${shown ? ' shown' : ''}`}>
+      <button
+        type="button"
+        className="hotbar-toggle"
+        aria-label="Stickers"
+        aria-expanded={shown}
+        onClick={() => {
+          setShown((s) => !s);
+          setEditing(false);
+        }}
+      >
+        {/* Where the row is short of room (large text), the picture stands in for the word. */}
+        <img src={STICKERS[STICKER_IDS[0]].art} alt="" width={32} height={32} />
+        <span>Stickers</span>
+      </button>
       <div className="hotbar-row" role="group" aria-label="Stickers">
         {slots.map((id, i) => (
           <button
             key={id}
             type="button"
             className="hotbar-slot"
-            aria-label={`${STICKERS[id].label} (${i + 1})`}
-            title={`${STICKERS[id].label} (${i + 1})`}
-            aria-keyshortcuts={String(i + 1)}
-            onClick={() => send(MSG_REACT, { sticker: id })}
+            aria-label={`${STICKERS[id].label} (Shift+${i + 1})`}
+            title={`${STICKERS[id].label} (Shift+${i + 1})`}
+            aria-keyshortcuts={`Shift+${i + 1}`}
+            onClick={() => {
+              send(MSG_REACT, { sticker: id });
+              setShown(false);
+            }}
           >
             <img src={STICKERS[id].art} alt="" width={36} height={36} />
-            <span className="hotbar-key" aria-hidden="true">
-              {i + 1}
-            </span>
           </button>
         ))}
         <button

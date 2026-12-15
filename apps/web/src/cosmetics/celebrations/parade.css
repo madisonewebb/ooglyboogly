@@ -18,6 +18,11 @@
   height: clamp(4.25rem, 11vw, 7rem);
 }
 
+/* A picture of marchers is more detailed than the vector ghosts, so it gets a taller line. */
+.parade-line.has-strip {
+  height: clamp(5.25rem, 14vw, 9rem);
+}
+
 .parade-ghost {
   --size: clamp(3.5rem, 9vw, 6rem);
   position: absolute;
@@ -48,7 +53,9 @@
   width: auto;
   translate: -100% 0;
   filter: drop-shadow(0 0.3rem 0.4rem color-mix(in srgb, var(--shadow) 40%, transparent));
-  animation: parade-strip-walk 6000ms linear both;
+  animation:
+    parade-strip-walk 6000ms linear both,
+    parade-strip-hop 520ms ease-in-out infinite;
 }
 
 @keyframes parade-walk {
@@ -66,6 +73,17 @@
   }
   to {
     translate: calc(100vw + 100%) 0;
+  }
+}
+
+/* A hop on its own property (transform), so it adds to the walk (translate). */
+@keyframes parade-strip-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6%);
   }
 }
 
@@ -102,6 +120,8 @@
   animation: none;
   left: 50%;
   translate: -50% 0;
-  max-width: 90vw;
+  /* The same height as when it marches; only squeezed (never stretched) to fit a narrow screen. */
   height: auto;
+  max-height: 100%;
+  max-width: 90vw;
 }

@@ -131,6 +131,13 @@ export const MSG_TINT = 'tint';
  */
 export const MSG_SKIP = 'skip';
 export const MSG_END = 'end';
+/**
+ * Once a game is over: back to the lobby for another, with the same people. The
+ * host's to do, or any seated player's if the host has left. Everyone still here
+ * keeps their seat, and people who were watching take any free ones. The server
+ * answers with a fresh snapshot whose setup is null.
+ */
+export const MSG_REMATCH = 'rematch';
 /** Optional with `skip`: the seat the host means. If the turn has moved on, nothing is skipped. */
 export interface SkipIntent {
   player: number;

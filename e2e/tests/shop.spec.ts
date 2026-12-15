@@ -68,9 +68,10 @@ test('earn coins, buy a skin in the shop, wear it, and see it at the table', asy
   expect(await balanceOf(page, 'shop-balance')).toBe(earned);
   expect(await balanceOf(page, 'nav-balance')).toBe(earned);
 
-  // Sticker packs are switched off for now, so the shop sells gear only.
-  await expect(page.getByRole('heading', { name: 'Sticker packs' })).toHaveCount(0);
-  await expect(page.getByTestId('card-cauldronCrew')).toHaveCount(0);
+  // The shop sells the four sticker packs as well as the gear.
+  await expect(page.getByRole('heading', { name: 'Sticker packs' })).toBeVisible();
+  await expect(page.getByTestId('card-cauldronCrew')).toBeVisible();
+  await expect(page.getByTestId('card-winterHaunt')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Dice skins' })).toBeVisible();
 
   // Not enough yet: the skin says how short, and cannot be bought.

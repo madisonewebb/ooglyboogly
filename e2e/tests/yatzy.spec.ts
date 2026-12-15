@@ -31,7 +31,8 @@ test('an ordinary roll on a real table plays no celebration, and the dice stay u
   await expect(page.getByTestId('yatzy-celebration')).toHaveCount(0);
 
   await page.getByRole('button', { name: /^Roll \(/ }).click();
-  await expect(page.getByRole('button', { name: /^Die 1, rolling/ })).toHaveCount(0);
+  // The server's faces are in: before it answers, no die is "rolling" yet either.
+  await expect(page.getByRole('button', { name: /^Die 1: \d/ })).toBeVisible();
   const faces = await page
     .locator('button.die')
     .evaluateAll((dice) => dice.map((d) => /: (\d)/.exec(d.getAttribute('aria-label') ?? '')?.[1]));

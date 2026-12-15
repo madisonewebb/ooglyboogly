@@ -49,6 +49,7 @@ const item = (
 export const DICE_SKINS: readonly Item[] = [
   item('diceSkin', 'bone', 'Bone', 'common', 'Ivory dice with ink-black pips.', true),
   item('diceSkin', 'obsidian', 'Obsidian', 'common', 'Glossy black dice with silver pips.', true),
+  item('diceSkin', 'pumpkin', 'Pumpkin', 'common', 'Burnt orange with coal-black pips.', true),
   item('diceSkin', 'moonstone', 'Moonstone', 'spooky', 'Milky glass with a soft inner glow.', true),
   item(
     'diceSkin',
@@ -58,7 +59,35 @@ export const DICE_SKINS: readonly Item[] = [
     'The pips are tiny eyes that watch the roll.',
     true,
   ),
+  item('diceSkin', 'amethyst', 'Amethyst', 'spooky', 'Violet crystal with pale lilac pips.', true),
   item('diceSkin', 'gilded', 'Gilded', 'legendary', 'Gold dice whose pips glint on a Yatzy.', true),
+  item(
+    'diceSkin',
+    'midnight',
+    'Midnight Sky',
+    'legendary',
+    'Starry navy dice whose gold pips flare on a Yatzy.',
+    true,
+  ),
+  // Picture skins: each wears a picture from apps/web/src/art/dice/.
+  item('diceSkin', 'retroWaves', 'Retro Waves', 'common', 'Cream with groovy orange waves.', true),
+  item('diceSkin', 'tidewater', 'Tidewater', 'spooky', 'Deep navy with teal ribbons adrift.', true),
+  item(
+    'diceSkin',
+    'copperLattice',
+    'Copper Lattice',
+    'spooky',
+    'Copper lines on dark bottle green.',
+    true,
+  ),
+  item(
+    'diceSkin',
+    'blackGold',
+    'Black Gold',
+    'legendary',
+    'Gold-veined black stone whose pips glint on a Yatzy.',
+    true,
+  ),
 ];
 
 export const BREWS: readonly Item[] = [
@@ -71,6 +100,7 @@ export const BREWS: readonly Item[] = [
     'A deep purple brew that smokes a little.',
     true,
   ),
+  item('brew', 'roseTonic', 'Rose Tonic', 'common', 'Dusky rose, with slow bubbles.', true),
   item(
     'brew',
     'witchfire',
@@ -79,6 +109,7 @@ export const BREWS: readonly Item[] = [
     'Green flames lick the rim of the cauldron.',
     true,
   ),
+  item('brew', 'moonmilk', 'Moonmilk', 'spooky', 'Pale and silvery under a soft mist.', true),
   item(
     'brew',
     'starwater',
@@ -97,6 +128,14 @@ export const CELEBRATIONS: readonly Item[] = [
     'Ghost Parade',
     'spooky',
     'A line of little blobs marches across on a Yatzy.',
+    true,
+  ),
+  item(
+    'celebration',
+    'catParade',
+    'Cat Parade',
+    'spooky',
+    'Five little cats march across with a drum, a flag and a lantern on a Yatzy.',
     true,
   ),
 ];

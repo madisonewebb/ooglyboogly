@@ -1,0 +1,322 @@
+/*
+ * The lobby is the table: everyone seated around the dice tray, your color under it, and the
+ * game beside it. On a narrow screen the game folds into a line and Start is pinned to the foot.
+ */
+.screen.lobby {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(20.5rem, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+  max-width: 78rem;
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+.lobby-table {
+  container: seating / inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.lobby .seats {
+  justify-content: center;
+  gap: 0.25rem 1.25rem;
+}
+
+.lobby .seat {
+  min-width: 5rem;
+  max-width: 9rem;
+}
+
+.lobby .seat-name {
+  overflow-wrap: break-word;
+}
+
+/* A full table sits closer, so it stays one row on a wide screen. */
+.lobby .seats.crowded {
+  gap: 0.25rem 0.5rem;
+}
+
+.lobby .seats.crowded .seat {
+  min-width: 4.6rem;
+  max-width: 6.2rem;
+}
+
+.lobby .seat .avatar,
+.lobby .seat-face.empty {
+  width: 4rem;
+  height: 4rem;
+}
+
+/*
+ * The tray is capped by the window's height, so the whole table shows at once. The scene keeps
+ * empty headroom above and below the tray, which the seats and swatches move into.
+ */
+.lobby-tray {
+  width: min(100%, 36rem, max(16rem, calc((100dvh - 24rem) * 1.9)));
+  margin-block: -2.25rem -1rem;
+  pointer-events: none;
+}
+
+/* The game screen sizes its own tray; here it is simply its natural shape. */
+.lobby .lobby-tray .dice-stage {
+  flex: none;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: var(--stage-aspect);
+}
+
+.lobby .lobby-tray .dice-stage:not(.flat) > .scene,
+.lobby .lobby-tray .dice-stage:not(.flat) > .die-buttons {
+  translate: none;
+}
+
+.lobby-tray .dice-stage button:disabled {
+  opacity: 1;
+}
+
+.lobby-color {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.lobby-color fieldset {
+  width: 100%;
+}
+
+.lobby-color h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.2rem;
+}
+
+.lobby .tints {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.lobby .tint {
+  width: 3rem;
+  height: 3rem;
+  min-height: 3rem;
+  padding: 0;
+  border: 3px solid transparent;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+}
+
+.lobby .tint[aria-pressed='true'] {
+  border-color: var(--hue);
+}
+
+.tint .swatch {
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 50%;
+  background: var(--hue);
+  color: var(--on-option);
+  font-weight: 800;
+}
+
+.lobby .tint:disabled {
+  opacity: 1;
+}
+
+/* Someone else's: an empty ring in their color, with their initial. */
+.tint:disabled .swatch {
+  border: 2px dashed var(--hue);
+  background: none;
+  color: var(--text);
+}
+
+.lobby-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.lobby h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.45rem;
+  line-height: 1.2;
+}
+
+.game-summary {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.game-summary p {
+  margin: 0;
+}
+
+.game-summary p span {
+  display: block;
+}
+
+.game-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Coins in short: the balance beside the shop's door, then the goal and what a game pays. */
+.lobby .wallet-panel {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+}
+
+.lobby .wallet-panel h2 {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.lobby .wallet-panel .goal,
+.lobby .wallet-panel > p.quiet {
+  order: 1;
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.lobby-dock {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.lobby-dock .start,
+.lobby-dock .waiting {
+  flex: 1;
+  margin: 0;
+}
+
+.dock-shop {
+  display: none;
+}
+
+/* One column: narrow screens. A phone on its side keeps the two columns. */
+@media (max-width: 52rem) {
+  .screen.lobby {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .lobby .seats {
+    align-self: stretch;
+    gap: 0.25rem;
+  }
+
+  .lobby .seat {
+    flex: 1 1 0;
+    min-width: 4.4rem;
+    max-width: 7rem;
+  }
+
+  .lobby .seat .avatar,
+  .lobby .seat-face.empty {
+    width: 3.6rem;
+    height: 3.6rem;
+  }
+
+  .lobby-tray {
+    width: min(100%, 30rem);
+    margin-block: -1.5rem -0.5rem;
+  }
+
+  /* Two rows of five, shrinking if large text asks for more than the screen has. */
+  .lobby .tints {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 3rem));
+  }
+
+  .lobby .tint {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 1;
+  }
+
+  .tint .swatch {
+    width: 80%;
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .game-summary {
+    display: flex;
+  }
+
+  .game-settings:not(.open) {
+    display: none;
+  }
+}
+
+/* Narrow or short: Start and the shop are pinned to the foot, so Start is never off screen. */
+@media (max-width: 52rem), (max-height: 34rem) {
+  .screen.lobby {
+    padding-bottom: calc(6rem + var(--safe-bottom));
+  }
+
+  .lobby-dock {
+    position: fixed;
+    z-index: 20;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 0.6rem calc(0.75rem + var(--safe-right)) calc(0.6rem + var(--safe-bottom))
+      calc(0.75rem + var(--safe-left));
+    border-top: 1px solid var(--rule);
+    background: var(--bg);
+  }
+
+  .dock-shop {
+    display: inline-flex;
+    flex: none;
+    min-height: 3.6rem;
+  }
+
+  /* The pinned bar has the shop, so the coins panel needs no second button. */
+  .lobby .wallet-panel .shop-open {
+    display: none;
+  }
+}
+
+/* Large text on a small phone: two seats to a row, so names do not break mid-word. */
+@container seating (max-width: 20rem) {
+  .lobby .seats .seat {
+    min-width: 6.5rem;
+  }
+}
+
+/* A phone on its side has little height: smaller faces, so the tray shows under them. */
+@media (min-width: 52.01rem) and (max-height: 34rem) {
+  .lobby .seat .avatar,
+  .lobby .seat-face.empty {
+    width: 3rem;
+    height: 3rem;
+  }
+}

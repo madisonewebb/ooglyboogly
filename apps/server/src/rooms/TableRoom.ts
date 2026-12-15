@@ -41,6 +41,7 @@ import {
   MSG_UNDO,
   MSG_SKIP,
   MSG_END,
+  MSG_REMATCH,
   MSG_BUY,
   MSG_BUY_POWER,
   MSG_USE_POWER,
@@ -194,7 +195,8 @@ export function createTableRoom(cfg: TableConfig) {
             member = {
               user,
               sessions: new Set(),
-              tint: assignTint([]),
+              // Remembered for when they take a seat in the next game.
+              tint: assignTint([], isTint(options?.tint) ? options.tint : null),
               equipped: loadEquipped(cfg, user.id),
             };
             this.spectators.push(member);
@@ -431,6 +433,23 @@ export function createTableRoom(cfg: TableConfig) {
         if (seat === null) return;
         this.apply(client, { type: 'end', player: seat });
       },
+
+      // The game is over: open the lobby again for another.
+      [MSG_REMATCH]: (client: Client) => {
+        // Two people pressing at once: the second finds the lobby already open.
+        if (!this.setup) return;
+        if (!this.game!.finished) {
+          return this.sendError(client, 'STARTED', 'the game is still going');
+        }
+        const { id } = client.auth as SessionUser;
+        const member = this.seats.find((s) => s.user.id === id);
+        if (!member) return this.sendError(client, 'NOT_SEATED', 'you are watching this game');
+        const host = this.seats.find((s) => s.user.id === this.hostId);
+        if (member !== host && host && host.sessions.size > 0) {
+          return this.sendError(client, 'NOT_HOST', 'only the host can do that');
+        }
+        this.reopen(member);
+      },
     };
 
     /* ---------- helpers ---------- */
@@ -448,6 +467,33 @@ export function createTableRoom(cfg: TableConfig) {
         started: this.setup !== null,
         spectators: this.spectators.map((s) => s.user),
       };
+    }
+
+    /**
+     * Clears the finished game and opens the lobby. Everyone still here keeps their seat and
+     * color, people who were watching take any free seats, and `opener` becomes the host if
+     * the old one has gone.
+     */
+    private reopen(opener: Member) {
+      this.setup = null;
+      this.game = null;
+      this.moves = [];
+      this.gameId = '';
+      this.paid = false;
+      this.settled = null;
+      this.balances.clear();
+      this.seats = this.seats.filter((s) => s.sessions.size > 0);
+      this.spectators = this.spectators.filter((s) => s.sessions.size > 0);
+      while (this.seats.length < MAX_PLAYERS && this.spectators.length > 0) {
+        const next = this.spectators.shift()!;
+        next.tint = assignTint(
+          this.seats.map((s) => s.tint),
+          next.tint,
+        );
+        this.seats.push(next);
+      }
+      if (!this.seats.some((s) => s.user.id === this.hostId)) this.hostId = opener.user.id;
+      for (const c of this.clients) this.sendSnapshot(c);
     }
 
     /** The payout as one client sees it: everyone's earnings, and their own balance. */

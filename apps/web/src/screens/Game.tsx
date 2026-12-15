@@ -19,6 +19,7 @@ import { type Lobby, MSG_HOLD, MSG_ROLL, MSG_SCORE } from '@rollhouse/shared';
 import { BrandBar } from '../Brand';
 import { Avatar } from '../Avatar';
 import { EndGame } from '../EndGame';
+import { digitOf } from '../hotbar';
 import { canEndGame } from '../hostView';
 import { NudgeBar } from '../Nudge';
 import { ReactionFloats, ReactionPicker } from '../Reactions';
@@ -36,6 +37,7 @@ import { usePrefs } from '../theme/prefs';
 import { PowersBar } from '../powers/PowersBar';
 import { usablePowers } from '../powers/powersView';
 import { useWallet } from '../shop/WalletContext';
+import { TOUCH_QUERY, useMatches } from '../useMatches';
 import type { Table } from '../useTable';
 import { PAD_PANEL_ID, padTabId, PadTabs } from './PadTabs';
 
@@ -142,6 +144,7 @@ function onControl(t: EventTarget | null): boolean {
 
 export function Game({ game, lobby, table, seat, cdnBase }: Props) {
   const { theme, reducedMotion } = usePrefs();
+  const touch = useMatches(TOUCH_QUERY);
   const active = activePlayers(game);
   const [viewed, setViewed] = useState<number>(seat ?? active[0] ?? 0);
   const [pick, setPick] = useState<Pick | null>(null);
@@ -317,6 +320,7 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
   };
 
   // Keyboard play: Space rolls (hold it to shake), 1 to 5 hold dice, Enter writes in, Escape lets go.
+  // With Shift the number keys send stickers instead (Reactions.tsx).
   const keys = useRef({ press, letGo, toggle, write, pick });
   keys.current = { press, letGo, toggle, write, pick };
   useEffect(() => {
@@ -335,11 +339,12 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
         return;
       }
       const k = keys.current;
+      const digit = e.shiftKey ? null : digitOf(e);
       if (isRollKey(e) && !onControl(e.target)) {
         e.preventDefault();
         k.press('key');
-      } else if (/^[1-5]$/.test(e.key) && k.toggle) {
-        k.toggle(Number(e.key) - 1);
+      } else if (digit !== null && digit <= 5 && k.toggle) {
+        k.toggle(digit - 1);
       } else if (e.key === 'Enter' && k.pick && !onControl(e.target)) {
         e.preventDefault();
         k.write();
@@ -362,6 +367,13 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
   const viewedTint = lobby.seats[viewed]?.tint;
   const trayTint = lobby.seats[trayPlayer]?.tint;
   const trayUser = lobby.seats[trayPlayer]?.user;
+  // Take turns: until this turn's first roll, the last player's dice stay where they landed.
+  const left = turns && dice === null && !shaking ? table.rested : null;
+  const leftNote = left
+    ? left.player === seat
+      ? 'Your last roll'
+      : `${lobby.seats[left.player]?.user.name ?? 'The last player'}’s last roll`
+    : null;
   // Your go, but you're looking at someone else's pad: say so, with a way back.
   // Not while the pad is still showing the last score develop on its way to yours.
   const lookingAway = !mine && !settling && seat !== null && canAct && (!turns || up === seat);
@@ -390,21 +402,24 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
     return `${lead} Every lower box is filled, so it goes in an open upper box as a 0.`;
   })();
 
+  const tap = touch ? 'Tap' : 'Click';
   const hint = shaking
     ? shake.sent
       ? ''
       : 'Let go to roll.'
     : jokerHint
       ? jokerHint
-      : holdable
-        ? turn.held.some(Boolean)
-          ? 'Held dice wait on the shelf. Click one to put it back.'
-          : 'Click dice to hold them. Hold Roll to shake longer.'
-        : myTray && dice && !rolling && rollsLeft === 0
-          ? 'Pick a box on your pad.'
-          : canRoll
-            ? 'Hold Roll to stir the cauldron longer.'
-            : '';
+      : myTray && pick && !confirming
+        ? `Or ${tap.toLowerCase()} the box again.`
+        : holdable
+          ? turn.held.some(Boolean)
+            ? `Held dice wait on the shelf. ${tap} one to put it back.`
+            : `${tap} dice to hold them. Hold Roll to shake longer.`
+          : myTray && dice && !rolling && rollsLeft === 0
+            ? 'Pick a box on your pad.'
+            : canRoll
+              ? 'Hold Roll to stir the cauldron longer.'
+              : '';
 
   return (
     <>
@@ -452,10 +467,10 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
               ) : null}
             </div>
             <NudgeBar game={game} lobby={lobby} seat={seat} table={table} />
-            <ReactionPicker send={table.send} />
 
             <DiceTray
-              values={dice ?? [null, null, null, null, null]}
+              values={dice ?? left?.values ?? [null, null, null, null, null]}
+              resting={left ? leftNote : null}
               held={turn.held}
               roll={roll}
               rolling={rolling}
@@ -463,91 +478,102 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
               onSettled={onSettled}
               hue={tintOf(trayTint).hue}
               shake={myTray ? shake : null}
-              equipped={resolveEquipped(lobby.seats[trayPlayer]?.equipped, devCosmetics())}
+              equipped={resolveEquipped(
+                lobby.seats[left?.player ?? trayPlayer]?.equipped,
+                devCosmetics(),
+              )}
             />
 
             <div className="tray-actions">
-              <AnimatePresence mode="popLayout" initial={false}>
-                {myTray && pick && confirming ? (
-                  <Swap
-                    key="confirm"
-                    className="confirm-zero"
-                    role="group"
-                    aria-label="Write a zero?"
-                  >
-                    <p>Put 0 in {where(pick)}?</p>
-                    <div className="confirm-buttons">
-                      <button type="button" className="primary" onClick={write}>
-                        Yes, put 0
+              {/* Pinned to the foot of a narrow screen (styles.css), so it is never off screen. */}
+              <div className="action-dock">
+                <AnimatePresence mode="popLayout" initial={false}>
+                  {myTray && pick && confirming ? (
+                    <Swap
+                      key="confirm"
+                      className="confirm-zero"
+                      role="group"
+                      aria-label="Write a zero?"
+                    >
+                      <p>Put 0 in {where(pick)}?</p>
+                      <div className="confirm-buttons">
+                        <button type="button" className="primary" onClick={write}>
+                          Yes, put 0
+                        </button>
+                        <button type="button" onClick={() => setConfirming(false)}>
+                          Cancel
+                        </button>
+                      </div>
+                    </Swap>
+                  ) : myTray && pick ? (
+                    <Swap key="write" className="action-row">
+                      <button type="button" className="primary big write" onClick={write}>
+                        <CheckIcon /> Write it in: {pick.value} in {where(pick)}
                       </button>
-                      <button type="button" onClick={() => setConfirming(false)}>
-                        Cancel
-                      </button>
-                    </div>
-                  </Swap>
-                ) : myTray && pick ? (
-                  <Swap key="write" className="action-row">
-                    <button type="button" className="primary big write" onClick={write}>
-                      <CheckIcon /> Write it in: {pick.value} in {where(pick)}
-                    </button>
-                    {rollsLeft > 0 && !allHeld && (
+                      {rollsLeft > 0 && !allHeld && (
+                        <button
+                          type="button"
+                          className="roll-again"
+                          aria-label={`Roll (${rollsLeft} left)`}
+                          onClick={rollNow}
+                        >
+                          <span>Roll</span>
+                          <span className="sep" aria-hidden="true">
+                            {' · '}
+                          </span>
+                          <span>{rollsLeft} left</span>
+                        </button>
+                      )}
+                    </Swap>
+                  ) : myTray ? (
+                    <Swap key="roll" className="action-row">
                       <button
                         type="button"
-                        className="roll-again"
-                        aria-label={`Roll (${rollsLeft} left)`}
-                        onClick={rollNow}
-                      >
-                        Roll again
-                      </button>
-                    )}
-                  </Swap>
-                ) : myTray ? (
-                  <Swap key="roll" className="action-row">
-                    <button
-                      type="button"
-                      className={`primary big roll${rolling || shaking ? ' busy' : ''}`}
-                      aria-label={
-                        rollsLeft === 0 && !rolling ? 'No rolls left' : `Roll (${rollsLeft} left)`
-                      }
-                      aria-keyshortcuts="Space"
-                      disabled={!canRoll && !shaking}
-                      onPointerDown={(e) => {
-                        if (e.button !== 0) return;
-                        try {
-                          e.currentTarget.setPointerCapture(e.pointerId);
-                        } catch {
-                          // No capture: letting go elsewhere still ends it below.
+                        className={`primary big roll${rolling || shaking ? ' busy' : ''}`}
+                        aria-label={
+                          rollsLeft === 0 && !rolling ? 'No rolls left' : `Roll (${rollsLeft} left)`
                         }
-                        press('pointer');
-                      }}
-                      onPointerUp={() => pressing.current === 'pointer' && letGo()}
-                      onPointerCancel={() => pressing.current === 'pointer' && letGo()}
-                      onLostPointerCapture={() => pressing.current === 'pointer' && letGo()}
-                      // Enter or Space on the focused button: a plain roll.
-                      onClick={(e) => e.detail === 0 && rollNow()}
-                    >
-                      {shaking && !shake.sent
-                        ? 'Shaking…'
-                        : rolling || shaking
-                          ? 'Rolling…'
-                          : rollsLeft === 0
-                            ? 'No rolls left'
-                            : turn.rolls === 0
-                              ? 'Roll'
-                              : 'Roll again'}
-                      {canRoll && <kbd aria-hidden="true">Space</kbd>}
-                    </button>
-                  </Swap>
-                ) : null}
-              </AnimatePresence>
+                        aria-keyshortcuts="Space"
+                        disabled={!canRoll && !shaking}
+                        onPointerDown={(e) => {
+                          if (e.button !== 0) return;
+                          try {
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                          } catch {
+                            // No capture: letting go elsewhere still ends it below.
+                          }
+                          press('pointer');
+                        }}
+                        onPointerUp={() => pressing.current === 'pointer' && letGo()}
+                        onPointerCancel={() => pressing.current === 'pointer' && letGo()}
+                        onLostPointerCapture={() => pressing.current === 'pointer' && letGo()}
+                        // Enter or Space on the focused button: a plain roll.
+                        onClick={(e) => e.detail === 0 && rollNow()}
+                      >
+                        {shaking && !shake.sent
+                          ? 'Shaking…'
+                          : rolling || shaking
+                            ? 'Rolling…'
+                            : rollsLeft === 0
+                              ? 'No rolls left'
+                              : turn.rolls === 0
+                                ? 'Roll'
+                                : `Roll again · ${rollsLeft} left`}
+                        {canRoll && <kbd aria-hidden="true">Space</kbd>}
+                      </button>
+                    </Swap>
+                  ) : null}
+                </AnimatePresence>
+              </div>
               <PowersBar
                 wallet={wallet}
                 usable={usable}
                 cards={game.setup.cardsPerPlayer}
                 send={table.send}
               />
-              <p className="hint quiet">{hint || ' '}</p>
+              <p className={`hint quiet${jokerHint ? ' must' : ''}`}>{hint || ' '}</p>
             </div>
+            <ReactionPicker send={table.send} />
             {canEndGame(game, lobby, seat) && <EndGame send={table.send} />}
             <ReactionFloats reactions={table.reactions} lobby={lobby} />
           </section>
@@ -568,7 +594,8 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
               pulses={pulses}
             />
             <div id={PAD_PANEL_ID} role="tabpanel" aria-labelledby={padTabId(viewed)}>
-              <h2 className="pad-title">{mine ? 'Your pad' : `${name(viewed)}'s pad`}</h2>
+              {/* The tab above already says whose pad this is. */}
+              <h2 className="sr-only">{mine ? 'Your pad' : `${name(viewed)}'s pad`}</h2>
               <AnimatePresence initial={false}>
                 {lookingAway && (
                   <Swap className="look-only" role="note">
@@ -580,18 +607,28 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
                 )}
               </AnimatePresence>
               <div className="pad-sheet">
-                <table className="pad">
+                <table
+                  className="pad"
+                  data-cards={player.cards.length}
+                  style={{ ['--cards' as string]: player.cards.length }}
+                >
                   <thead>
                     <tr>
                       <th scope="col" className="box-col">
                         <span className="sr-only">Box</span>
+                        <span className="corner-word" aria-hidden="true">
+                          Card
+                        </span>
                       </th>
                       {player.cards.map((_, c) => (
                         <th key={c} scope="col">
-                          Card {c + 1}
-                          {game.setup.multipliers && multi ? (
-                            <span className="mult"> ×{c + 1}</span>
-                          ) : null}
+                          <span className="pad-head">
+                            <span className="card-word">Card </span>
+                            {c + 1}
+                            {game.setup.multipliers && multi ? (
+                              <span className="mult"> ×{c + 1}</span>
+                            ) : null}
+                          </span>
                         </th>
                       ))}
                     </tr>
@@ -614,22 +651,25 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
                                       : `Card ${c + 1} upper bonus: ${upper} of ${UPPER_BONUS_THRESHOLD}`
                                   }
                                 >
-                                  {earned ? (
-                                    <motion.span
-                                      className="bonus-tag"
-                                      initial={{ scale: 0.4, opacity: 0 }}
-                                      animate={{ scale: 1, opacity: 1 }}
-                                      transition={SPRING.pop}
-                                    >
-                                      +{UPPER_BONUS}
-                                    </motion.span>
-                                  ) : (
-                                    <span className="upper-progress" aria-hidden="true">
-                                      <span className="count">
-                                        {upper}/{UPPER_BONUS_THRESHOLD}
+                                  <span className="pad-cell">
+                                    {earned ? (
+                                      <motion.span
+                                        className="bonus-tag"
+                                        initial={{ scale: 0.4, opacity: 0 }}
+                                        animate={{ scale: 1, opacity: 1 }}
+                                        transition={SPRING.pop}
+                                      >
+                                        +{UPPER_BONUS}
+                                      </motion.span>
+                                    ) : (
+                                      <span className="upper-progress" aria-hidden="true">
+                                        <span className="count">
+                                          {upper}
+                                          <span className="upper-of">/{UPPER_BONUS_THRESHOLD}</span>
+                                        </span>
                                       </span>
-                                    </span>
-                                  )}
+                                    )}
+                                  </span>
                                 </td>
                               );
                             })}
@@ -639,7 +679,7 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
                           <th scope="row">
                             <span className="box-label">
                               {row < UPPER_COUNT && <DieGlyph n={row + 1} />}
-                              {BOX_LABELS[box].short}
+                              <span className="box-name">{BOX_LABELS[box].short}</span>
                               {BOX_POINTS[box] !== undefined && (
                                 <span className="box-points" aria-hidden="true">
                                   {BOX_POINTS[box]}
@@ -702,13 +742,17 @@ export function Game({ game, lobby, table, seat, cdnBase }: Props) {
                           key={c}
                           aria-label={`Card ${c + 1} Yatzy bonuses: ${card.yatzyBonuses}, ${card.yatzyBonuses * YATZY_BONUS} points`}
                         >
-                          <span className="bonus-boxes" aria-hidden="true">
-                            {/* Three boxes like a paper pad, and another for each bonus past them. */}
-                            {Array.from({ length: Math.max(3, card.yatzyBonuses) }, (_, i) => (
-                              <span key={i} className={i < card.yatzyBonuses ? 'earned' : ''}>
-                                {i < card.yatzyBonuses ? <CheckIcon /> : null}
-                              </span>
-                            ))}
+                          <span className="pad-cell" aria-hidden="true">
+                            <span className="bonus-boxes">
+                              {/* Three boxes like a paper pad, and another for each bonus past them. */}
+                              {Array.from({ length: Math.max(3, card.yatzyBonuses) }, (_, i) => (
+                                <span key={i} className={i < card.yatzyBonuses ? 'earned' : ''}>
+                                  {i < card.yatzyBonuses ? <CheckIcon /> : null}
+                                </span>
+                              ))}
+                            </span>
+                            {/* Where three boxes won't fit, the number. */}
+                            <span className="bonus-count">{card.yatzyBonuses}</span>
                           </span>
                         </td>
                       ))}

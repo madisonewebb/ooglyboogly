@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
-import { type AppConfig, BRAND_NAME } from '@rollhouse/shared';
+import { type FormEvent, type ReactNode, useEffect, useLayoutEffect, useState } from 'react';
+import { type AppConfig, BRAND_NAME, MSG_REMATCH } from '@rollhouse/shared';
 import { type Auth, getConfig, guestSignIn } from './api';
 import { BrandBar, Welcome } from './Brand';
 import { Corner } from './Corner';
@@ -12,7 +12,7 @@ import { errorText } from './errors';
 import { WalletContext } from './shop/WalletContext';
 import { unlockAudio } from './sound';
 import { store } from './storage';
-import { DURATION, EASE_OUT, SCREEN } from './theme/motion';
+import { DURATION, EASE_OUT, SCREEN, SCREEN_STILL } from './theme/motion';
 import { useTable } from './useTable';
 
 type Boot =
@@ -104,10 +104,14 @@ function Boot() {
       return (
         <Centered>
           <Welcome tagline={false} />
-          <p>Sign-in didn&apos;t work: {boot.message}</p>
-          <button type="button" onClick={() => location.reload()}>
+          <p>
+            Sign-in didn&apos;t work. Try again, or close {BRAND_NAME} and start it from the call
+            once more.
+          </p>
+          <button type="button" className="primary" onClick={() => location.reload()}>
             Try again
           </button>
+          <p className="quiet detail">What went wrong: {boot.message}</p>
         </Centered>
       );
     case 'guest':
@@ -127,9 +131,15 @@ function Centered({ children }: { children: ReactNode }) {
 }
 
 /** A whole screen arriving: lobby, game or results. */
-function Screen({ children }: { children: ReactNode }) {
+function Screen({ children, still = false }: { children: ReactNode; still?: boolean }) {
+  // Each screen starts at its top. A phone scrolls down the lobby to press Start, and would
+  // otherwise arrive at the table that far down, past the dice.
+  useLayoutEffect(() => {
+    // In braces: newer browsers return a promise here, which React would call as a cleanup.
+    scrollTo(0, 0);
+  }, []);
   return (
-    <motion.div className="screen-frame" {...SCREEN}>
+    <motion.div className="screen-frame" {...(still ? SCREEN_STILL : SCREEN)}>
       {children}
     </motion.div>
   );
@@ -207,7 +217,7 @@ function TableScreen({ auth }: { auth: Auth }) {
         )}
       </AnimatePresence>
       <AnimatePresence mode="wait">
-        <Screen key={screen}>
+        <Screen key={screen} still={screen === 'game'}>
           {!lobby ? (
             <Centered>
               {connection === 'lost' ? (
@@ -222,7 +232,14 @@ function TableScreen({ auth }: { auth: Auth }) {
           ) : !game ? (
             <Lobby lobby={lobby} table={table} userId={auth.user.id} cdnBase={auth.cdnBase} />
           ) : game.finished ? (
-            <Results game={game} lobby={lobby} cdnBase={auth.cdnBase} payout={table.payout} />
+            <Results
+              game={game}
+              lobby={lobby}
+              cdnBase={auth.cdnBase}
+              payout={table.payout}
+              userId={auth.user.id}
+              onPlayAgain={() => table.send(MSG_REMATCH)}
+            />
           ) : (
             <Game game={game} lobby={lobby} table={table} seat={seat} cdnBase={auth.cdnBase} />
           )}

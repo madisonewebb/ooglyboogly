@@ -36,6 +36,7 @@ import {
   MSG_EQUIP,
   MSG_GOAL,
   MSG_END,
+  MSG_REMATCH,
   MSG_NUDGE,
   MSG_NUDGED,
   MSG_SKIP,
@@ -567,6 +568,67 @@ describe('table room', () => {
     });
   });
 
+  describe('playing again', () => {
+    /** Waits until `p` has been sent back to the lobby. */
+    const reopened = (p: Player) => until(() => p.snapshot!.setup === null, 'the lobby again');
+
+    it('is refused before a game is over, to watchers, and to players while the host is here', async () => {
+      t = await startTestServer();
+      const a = await join('Madi');
+      const b = await join('Mom');
+      await startGame(a, [b], { cardsPerPlayer: 1 });
+      expect(await a.expectError(MSG_REMATCH)).toBe('STARTED');
+      const c = await join('Mema');
+      expect(await a.act(MSG_END)).toBe('move');
+      await until(() => b.game.finished && c.game.finished, 'the end');
+      expect(await b.expectError(MSG_REMATCH)).toBe('NOT_HOST');
+      expect(await c.expectError(MSG_REMATCH)).toBe('NOT_SEATED');
+      expect(a.snapshot!.setup).not.toBeNull();
+    });
+
+    it('opens the lobby with the same people, seats the watchers, and plays a fresh game', async () => {
+      t = await startTestServer();
+      const a = await join('Madi');
+      const b = await join('Mom');
+      await startGame(a, [b], { cardsPerPlayer: 1 });
+      await playTurn(a);
+      const c = await join('Mema', 'inst-1', 'u-Mema', { tint: 'walnut' });
+      expect(await a.act(MSG_END)).toBe('move');
+
+      a.room.send(MSG_REMATCH);
+      for (const p of [a, b, c]) await reopened(p);
+      expect(a.lobby!.started).toBe(false);
+      expect(a.lobby!.hostId).toBe('u-Madi');
+      expect(a.lobby!.settings.cardsPerPlayer).toBe(1);
+      expect(a.lobby!.seats.map((s) => s.user.name)).toEqual(['Madi', 'Mom', 'Mema']);
+      expect(a.lobby!.seats[2]!.tint).toBe('walnut');
+      expect(a.lobby!.spectators).toEqual([]);
+
+      await startGame(a, [b, c], {});
+      for (const p of [a, b, c]) {
+        expect(p.moves).toEqual([]);
+        expect(p.game.finished).toBe(false);
+      }
+      await playTurn(a);
+    });
+
+    it('lets a player do it once the host has left, and makes them the host', async () => {
+      t = await startTestServer();
+      const a = await join('Madi');
+      const b = await join('Mom');
+      await startGame(a, [b], { cardsPerPlayer: 1 });
+      expect(await a.act(MSG_END)).toBe('move');
+      await until(() => b.game.finished, 'the end');
+      await a.room.leave();
+      await until(() => b.lobby!.seats[0]!.connected === false, 'the host gone');
+
+      b.room.send(MSG_REMATCH);
+      await reopened(b);
+      expect(b.lobby!.seats.map((s) => s.user.name)).toEqual(['Mom']);
+      expect(b.lobby!.hostId).toBe('u-Mom');
+    });
+  });
+
   it('seats late arrivals as spectators who cannot act', async () => {
     t = await startTestServer();
     const a = await join('Madi');
@@ -727,6 +789,22 @@ describe('coin payouts', () => {
     expect(new Set(rows.map((r) => r.game_id)).size).toBe(2);
     expect(rows.every((r) => UUID.test(r.game_id))).toBe(true);
     expect(getBalance(db, 'u-Madi')).toBe(2); // a solo game pays a flat 1 coin
+  });
+
+  it('pays the next game too, under its own id', async () => {
+    const db = openDb();
+    await withDb(db);
+    const a = await join('Madi');
+    await startGame(a, [], { cardsPerPlayer: 1 });
+    await playOut([a]);
+    await until(() => a.payout !== null, 'the first payout');
+    a.room.send(MSG_REMATCH);
+    await until(() => a.snapshot!.setup === null, 'the lobby again');
+    expect(a.snapshot!.payout).toBeUndefined();
+    await startGame(a, [], {});
+    await playOut([a]);
+    await until(() => getBalance(db, 'u-Madi') === 2, 'the second payout');
+    expect(new Set(payouts(db).map((r) => r.game_id)).size).toBe(2);
   });
 
   it('pays spectators nothing', async () => {

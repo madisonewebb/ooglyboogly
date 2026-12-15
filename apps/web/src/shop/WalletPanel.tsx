@@ -36,9 +36,12 @@ export function GoalBar({ wallet }: { wallet: WalletMessage }) {
 export function WalletPanel({
   wallet,
   onShop,
+  how,
 }: {
   wallet: WalletMessage | null;
   onShop: () => void;
+  /** How coins are earned in the game being set up. */
+  how?: string;
 }) {
   // Nothing to show where this player cannot spend (guests outside dev).
   if (!wallet?.canBuy) return null;
@@ -51,6 +54,7 @@ export function WalletPanel({
         <span className="quiet">{wallet.balance === 1 ? 'coin' : 'coins'}</span>
       </p>
       <GoalBar wallet={wallet} />
+      {how && <p className="quiet">{how}</p>}
       <button type="button" className="shop-open" onClick={onShop}>
         Open the shop
       </button>

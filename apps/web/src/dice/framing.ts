@@ -43,17 +43,21 @@ function corners(): V[] {
   return out;
 }
 
-/** Camera axes looking from `from` to `to`. */
-function basis(from: V, to: V) {
+/**
+ * Camera axes looking from `from` to `to`. A `tall` view turns the picture a quarter turn
+ * clockwise, so the tray's back (and its shelf) lands on the right and its width runs up the
+ * screen: five dice in a row become five in a column, which suits a portrait phone.
+ */
+function basis(from: V, to: V, tall = false) {
   const forward = unit(sub(to, from));
   const right = unit(cross(forward, [0, 1, 0]));
   const up = cross(right, forward);
-  return { forward, right, up };
+  return tall ? { forward, right: up, up: scale(right, -1) } : { forward, right, up };
 }
 
 /** The FRAME box's extent on screen, in world units (camera right and up), for a distant camera. */
-export function frameExtent() {
-  const { right, up } = basis([...CAMERA_POS], [...LOOK_AT]);
+export function frameExtent(tall = false) {
+  const { right, up } = basis([...CAMERA_POS], [...LOOK_AT], tall);
   let [minX, maxX, minY, maxY] = [Infinity, -Infinity, Infinity, -Infinity];
   for (const c of corners()) {
     const p = sub(c, CAMERA_POS);
@@ -69,18 +73,27 @@ export function frameExtent() {
   return { minX, maxX, minY, maxY };
 }
 
-/** Width over height of the framed scene: the stage's natural aspect ratio. */
-export const STAGE_ASPECT = (() => {
-  const e = frameExtent();
+const aspectOf = (tall: boolean) => {
+  const e = frameExtent(tall);
   return (e.maxX - e.minX) / (e.maxY - e.minY);
-})();
+};
+
+/** Width over height of the framed scene: the stage's natural aspect ratio. */
+export const STAGE_ASPECT = aspectOf(false);
+/** The same for the quarter-turned view: the stage is taller than it is wide. */
+export const TALL_STAGE_ASPECT = aspectOf(true);
 
 /**
  * Where to put a perspective camera so the whole FRAME box fills a canvas of
  * this aspect, centred, with a small margin. The view direction stays fixed;
  * only the distance and the point looked at move.
  */
-export function fitCamera(aspect: number, fov = FOV, margin = 0.03): { position: V; target: V } {
+export function fitCamera(
+  aspect: number,
+  fov = FOV,
+  margin = 0.03,
+  tall = false,
+): { position: V; target: V; up: V } {
   const dir = unit(sub(CAMERA_POS, LOOK_AT));
   const tanY = Math.tan((fov * Math.PI) / 360);
   const tanX = tanY * aspect;
@@ -88,7 +101,7 @@ export function fitCamera(aspect: number, fov = FOV, margin = 0.03): { position:
   let dist = 20;
   for (let i = 0; i < 60; i++) {
     const cam = add(target, scale(dir, dist));
-    const { forward, right, up } = basis(cam, target);
+    const { forward, right, up } = basis(cam, target, tall);
     let [minX, maxX, minY, maxY] = [Infinity, -Infinity, Infinity, -Infinity];
     for (const c of corners()) {
       const p = sub(c, cam);
@@ -107,5 +120,8 @@ export function fitCamera(aspect: number, fov = FOV, margin = 0.03): { position:
     target = add(target, add(scale(right, cx * dist * tanX), scale(up, cy * dist * tanY)));
     dist *= 1 + (span - 1) * 0.9;
   }
-  return { position: add(target, scale(dir, dist)), target };
+  const position = add(target, scale(dir, dist));
+  // What to hand the renderer as the camera's "up": the world's, or (turned) the screen's own.
+  const up: V = tall ? basis(position, target, true).up : [0, 1, 0];
+  return { position, target, up };
 }

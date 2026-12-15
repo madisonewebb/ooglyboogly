@@ -39,7 +39,8 @@ interface CardProps {
 export function ShopCard({ entry, wallet, send, confirming, setConfirming }: CardProps) {
   const state: CardState = cardState(entry, wallet);
   const isGoal = wallet?.goal === entry.id;
-  const canPin = (state.kind === 'afford' || state.kind === 'short') && wallet?.canBuy;
+  // Something to save for: only what you cannot buy yet (or already pinned, so it can come off).
+  const canPin = (state.kind === 'short' || (state.kind === 'afford' && isGoal)) && wallet?.canBuy;
   return (
     <li
       className="shop-card"
@@ -53,12 +54,18 @@ export function ShopCard({ entry, wallet, send, confirming, setConfirming }: Car
         <span className="rarity">{RARITY_LABEL[entry.rarity]}</span>
       </div>
       <p className="card-blurb">{entry.blurb}</p>
-      <p className="price">
-        <CauldronCoinIcon />
-        <span className="amount">{entry.price}</span>
-        <span className="sr-only">coins</span>
-      </p>
-      <p className="state" data-testid={`state-${entry.id}`}>
+      {state.kind !== 'afford' && state.kind !== 'owned' && (
+        <p className="price">
+          <CauldronCoinIcon />
+          <span className="amount">{entry.price}</span>
+          <span className="sr-only">coins</span>
+        </p>
+      )}
+      {/* Owning is worth seeing; the other states are already what the button says. */}
+      <p
+        className={state.kind === 'owned' ? 'state' : 'state sr-only'}
+        data-testid={`state-${entry.id}`}
+      >
         {state.kind === 'owned' && <CheckIcon />}
         {stateLabel(state)}
         {isGoal && ', your goal'}
@@ -77,7 +84,7 @@ export function ShopCard({ entry, wallet, send, confirming, setConfirming }: Car
         )}
         {state.kind === 'short' && (
           <button type="button" disabled aria-label={`Buy ${entry.name}, ${stateLabel(state)}`}>
-            Buy
+            {state.missing} more {state.missing === 1 ? 'coin' : 'coins'}
           </button>
         )}
         {state.kind === 'afford' &&
@@ -107,7 +114,7 @@ export function ShopCard({ entry, wallet, send, confirming, setConfirming }: Car
               aria-label={`Buy ${entry.name} for ${coinWord(entry.price)}`}
               onClick={() => setConfirming(entry.id)}
             >
-              Buy
+              Buy for {entry.price}
             </button>
           ))}
         {state.kind === 'owned' && entry.slot !== null && (
@@ -190,15 +197,20 @@ export function PowerCard({ power, wallet, send, confirming, setConfirming }: Po
         <span className="rarity">One use</span>
       </div>
       <p className="card-blurb">{power.blurb}</p>
-      <p className="price">
-        <CauldronCoinIcon />
-        <span className="amount">{power.price}</span>
-        <span className="sr-only">coins</span>
-      </p>
+      {state.kind !== 'afford' && (
+        <p className="price">
+          <CauldronCoinIcon />
+          <span className="amount">{power.price}</span>
+          <span className="sr-only">coins</span>
+        </p>
+      )}
       <p className="have" data-testid={`have-${power.id}`}>
         {haveLabel(have)}
       </p>
-      <p className="state" data-testid={`state-${power.id}`}>
+      <p
+        className={state.kind === 'closed' ? 'state' : 'state sr-only'}
+        data-testid={`state-${power.id}`}
+      >
         {state.kind === 'afford' && 'You can afford this'}
         {state.kind === 'short' && `${coinWord(state.missing)} short`}
         {state.kind === 'closed' && 'Not for sale to guests'}
@@ -215,7 +227,7 @@ export function PowerCard({ power, wallet, send, confirming, setConfirming }: Po
             disabled
             aria-label={`Buy ${power.name}, ${coinWord(state.missing)} short`}
           >
-            Buy
+            {state.missing} more {state.missing === 1 ? 'coin' : 'coins'}
           </button>
         )}
         {state.kind === 'afford' &&
@@ -245,7 +257,7 @@ export function PowerCard({ power, wallet, send, confirming, setConfirming }: Po
               aria-label={`Buy ${power.name} for ${coinWord(power.price)}`}
               onClick={() => setConfirming(power.id)}
             >
-              Buy
+              Buy for {power.price}
             </button>
           ))}
       </div>
@@ -281,13 +293,13 @@ export function Shop({ wallet, send, onClose }: Props) {
         {wallet && !wallet.canBuy && (
           <p className="panel">Guests cannot spend coins. Sign in with Discord to shop.</p>
         )}
+        <p className="quiet">
+          Coins come from finishing games, with more for winning and for a Yatzy. Games with more
+          cards pay more.
+        </p>
         {wallet && <GoalBar wallet={wallet} />}
         {shopSections().map((section) => (
-          <section
-            key={section.key}
-            className="panel shop-section"
-            aria-labelledby={`h-${section.key}`}
-          >
+          <section key={section.key} className="shop-section" aria-labelledby={`h-${section.key}`}>
             <h3 id={`h-${section.key}`}>{section.title}</h3>
             <p className="quiet">{section.blurb}</p>
             <ul className="shop-grid">
@@ -304,7 +316,7 @@ export function Shop({ wallet, send, onClose }: Props) {
             </ul>
           </section>
         ))}
-        <section className="panel shop-section" aria-labelledby="h-powers">
+        <section className="shop-section" aria-labelledby="h-powers">
           <h3 id="h-powers">Super powers</h3>
           <p className="quiet">One use each. Buy as many as you like and use them in a game.</p>
           <ul className="shop-grid">

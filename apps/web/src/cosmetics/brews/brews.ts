@@ -1,7 +1,14 @@
 import type { Equipped } from '@rollhouse/shared';
 
 /** The brews this client can draw; a test keeps this in step with the catalog. */
-export const BREW_IDS = ['swamp', 'violetMurk', 'witchfire', 'starwater'] as const;
+export const BREW_IDS = [
+  'swamp',
+  'violetMurk',
+  'witchfire',
+  'starwater',
+  'roseTonic',
+  'moonmilk',
+] as const;
 export type BrewId = (typeof BREW_IDS)[number];
 
 /** One layer of rising particles in the cauldron. */
@@ -132,6 +139,48 @@ export const BREWS: Record<BrewId, BrewLook> = {
       },
     ],
     comet: true,
+  },
+  roseTonic: {
+    liquid: '#7A3352',
+    mottle: '#A94F74',
+    glow: '#8E3C5E',
+    glowStrength: 0.45,
+    specks: false,
+    layers: [
+      {
+        shape: 'bubble',
+        count: 11,
+        color: '#F8CBDC',
+        size: 0.28,
+        rise: 0.6,
+        speed: 0.14,
+        alpha: 0.9,
+        grow: 1.3,
+        from: 'surface',
+      },
+    ],
+    comet: false,
+  },
+  moonmilk: {
+    liquid: '#A9A4CC',
+    mottle: '#DEDBF2',
+    glow: '#8D86C4',
+    glowStrength: 0.5,
+    specks: true,
+    layers: [
+      {
+        shape: 'puff',
+        count: 8,
+        color: '#F1EFFF',
+        size: 0.9,
+        rise: 0.7,
+        speed: 0.07,
+        alpha: 0.5,
+        grow: 2,
+        from: 'surface',
+      },
+    ],
+    comet: false,
   },
 };
 

@@ -60,6 +60,8 @@ export interface SceneProps {
   look?: SceneLook | undefined;
   /** Screen positions of each column's tray and shelf spots, for the click targets. */
   onSlots(slots: { tray: SlotRect[]; shelf: SlotRect[] }): void;
+  /** Lay the tray on its side (a quarter turn), for a tall stage on a portrait phone. */
+  tall?: boolean;
 }
 
 function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
@@ -214,7 +216,7 @@ function Studio({ intensity }: { intensity: number }) {
   return null;
 }
 
-function Rig({ onSlots, roll }: Pick<SceneProps, 'onSlots' | 'roll'>) {
+function Rig({ onSlots, roll, tall }: Pick<SceneProps, 'onSlots' | 'roll'> & { tall: boolean }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const size = useThree((s) => s.size);
   const invalidate = useThree((s) => s.invalidate);
@@ -222,7 +224,8 @@ function Rig({ onSlots, roll }: Pick<SceneProps, 'onSlots' | 'roll'>) {
 
   useLayoutEffect(() => {
     const aspect = size.width / Math.max(1, size.height);
-    const fit = fitCamera(aspect);
+    const fit = fitCamera(aspect, FOV, undefined, tall);
+    camera.up.set(...fit.up);
     camera.fov = FOV;
     camera.aspect = aspect;
     camera.near = 1;
@@ -245,7 +248,7 @@ function Rig({ onSlots, roll }: Pick<SceneProps, 'onSlots' | 'roll'>) {
       shelf: SLOT_X.map((x) => project(x, SHELF_Y + 0.5, SHELF_Z)),
     });
     invalidate();
-  }, [camera, size, onSlots, invalidate]);
+  }, [camera, size, onSlots, invalidate, tall]);
 
   // A Yatzy lands with a little thump of the camera.
   useFrame(() => {
@@ -379,8 +382,14 @@ function Dice({
   const reduced = look?.reduced ?? false;
   // The rig builds the materials: porcelain with no skin, as ever.
   const rig = useMemo(
-    () => new SkinRig(skin, { die: colors.die, pip: colors.pip }, renderQuality() === 'high'),
-    [skin, colors.die, colors.pip],
+    () =>
+      new SkinRig(
+        skin,
+        { die: colors.die, pip: colors.pip },
+        renderQuality() === 'high',
+        invalidate,
+      ),
+    [skin, colors.die, colors.pip, invalidate],
   );
   const materials = rig.body;
   useEffect(() => () => rig.dispose(), [rig]);
@@ -621,7 +630,7 @@ export default function DiceScene(props: SceneProps) {
       }}
       aria-hidden="true"
     >
-      <Rig onSlots={props.onSlots} roll={props.roll} />
+      <Rig onSlots={props.onSlots} roll={props.roll} tall={props.tall ?? false} />
       {rich ? (
         <Studio intensity={scene.light} />
       ) : (

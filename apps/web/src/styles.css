@@ -35,6 +35,13 @@
   --dur: 220ms;
   --dur-slow: 380ms;
 
+  /* What a phone's notch and Discord's own buttons cover. Discord sets its variables inside
+     an Activity; env() covers a plain mobile browser. */
+  --safe-top: var(--discord-safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --safe-right: var(--discord-safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --safe-bottom: var(--discord-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --safe-left: var(--discord-safe-area-inset-left, env(safe-area-inset-left, 0px));
+
   --shadow-sm:
     0 1px 2px color-mix(in srgb, var(--shadow) 10%, transparent),
     0 3px 10px -2px color-mix(in srgb, var(--shadow) 8%, transparent);
@@ -68,6 +75,7 @@ body {
 body {
   margin: 0;
   min-height: 100dvh;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
@@ -86,6 +94,12 @@ h3 {
   margin: 0;
   font-family: var(--display);
   line-height: 1.15;
+  text-wrap: balance;
+}
+
+/* No single word left alone on a paragraph's last line. */
+p {
+  text-wrap: pretty;
 }
 
 h1 {
@@ -259,11 +273,18 @@ button.big {
 }
 
 kbd {
-  font: 700 0.8rem/1 var(--font);
-  padding: 0.25rem 0.45rem;
+  font: 700 1.0625rem/1 var(--font);
+  padding: 0.15rem 0.45rem;
   border-radius: 0.45rem;
   border: 1.5px solid color-mix(in srgb, currentColor 35%, transparent);
   opacity: 0.85;
+}
+
+/* A finger has no Space bar. */
+@media (pointer: coarse) {
+  kbd {
+    display: none;
+  }
 }
 
 input[type='text'],
@@ -367,8 +388,8 @@ input:not([type]):focus {
 
 .corner {
   position: absolute;
-  top: 0.6rem;
-  right: 0.75rem;
+  top: calc(0.6rem + var(--safe-top));
+  right: calc(0.75rem + var(--safe-right));
   z-index: 20;
   display: flex;
   gap: 0.4rem;
@@ -383,7 +404,7 @@ input:not([type]):focus {
 
 /* At the table they sit inside the band: smaller, and centred in its height. */
 body:has(.topbar) .corner {
-  top: 0.45rem;
+  top: calc(0.45rem + var(--safe-top));
 }
 
 body:has(.topbar) .corner .icon {
@@ -419,6 +440,9 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   top: calc(100% + 0.6rem);
   right: 0;
   width: min(22rem, calc(100vw - 1.2rem));
+  /* A phone on its side is shorter than the panel. */
+  max-height: calc(100dvh - 5rem - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
   box-shadow: var(--shadow-lg);
 }
 
@@ -434,7 +458,7 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
 }
 
 .centered {
-  min-height: calc(100dvh - 3.4rem);
+  min-height: calc(100dvh - 3.4rem - var(--safe-top) - var(--safe-bottom));
   justify-content: center;
   align-items: center;
   text-align: center;
@@ -447,7 +471,7 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
 
 .banner {
   position: fixed;
-  top: 0.7rem;
+  top: calc(0.7rem + var(--safe-top));
   left: 50%;
   translate: -50% 0;
   z-index: 30;
@@ -561,8 +585,8 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
 }
 
 .bounce.first {
-  /* The accent, deepened so the big letters hold 3:1 on the page. */
-  color: color-mix(in srgb, var(--accent) 86%, var(--text));
+  /* The accent, deepened so the big letters hold 3:1 on the page, in every scheme's daytime. */
+  color: color-mix(in oklab, var(--accent) 66%, var(--text));
 }
 
 .bounce.second {
@@ -639,67 +663,7 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   text-align: center;
 }
 
-.tints {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-  gap: 0.5rem;
-}
-
-.tint {
-  justify-content: flex-start;
-  gap: 0.65rem;
-  padding: 0 0.9rem 0 0.35rem;
-  color: var(--text);
-}
-
-.tint .swatch {
-  flex: none;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 50%;
-  background: var(--hue);
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-  color: var(--on-option);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--shadow) 18%, transparent);
-}
-
-.tint[aria-pressed='true'] {
-  border-color: var(--hue);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hue) 28%, transparent);
-  font-weight: 700;
-}
-
-.tint:disabled {
-  color: var(--quiet);
-}
-
-.tint:disabled .swatch {
-  opacity: 0.55;
-}
-
 /* ---------- Lobby ---------- */
-
-.lobby {
-  max-width: 64rem;
-  padding: 1rem 1.25rem 1.25rem;
-}
-
-/* In the lobby the welcome is a compact strip above the panel. */
-.lobby .brand-die {
-  width: 5.7rem;
-  height: 5.7rem;
-  margin: -0.6rem;
-}
-
-.lobby .brand-title {
-  font-size: clamp(1.9rem, 7vw, 2.4rem);
-}
-
-.lobby h2 .count {
-  color: var(--quiet);
-}
 
 .seats {
   list-style: none;
@@ -715,7 +679,8 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   flex-direction: column;
   align-items: center;
   gap: 0.25rem;
-  width: 6.5rem;
+  min-width: 6.5rem;
+  max-width: 11rem;
   padding: 0.75rem 0.3rem 0.2rem;
   border-radius: var(--radius);
   text-align: center;
@@ -752,9 +717,8 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   font-family: var(--display);
   font-weight: 600;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .seat-tags {
@@ -773,69 +737,6 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   padding: 0 0.5rem;
   color: var(--quiet);
   font-weight: 600;
-}
-
-/* The lobby is one sheet: two columns of sections with a rule between them. */
-.lobby-columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: start;
-  padding: 1.5rem 1.75rem 1.75rem;
-  border: 1px solid color-mix(in srgb, var(--rule) 70%, transparent);
-  border-radius: var(--radius-lg);
-  background: var(--pad);
-  box-shadow:
-    0 1px 2px color-mix(in srgb, var(--shadow) 6%, transparent),
-    0 14px 34px -14px color-mix(in srgb, var(--shadow) 28%, transparent);
-}
-
-.lobby-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 1.6rem;
-  min-width: 0;
-}
-
-.lobby-stack + .lobby-stack {
-  margin-left: 1.75rem;
-  padding-left: 1.75rem;
-  border-left: 1px solid var(--rule);
-}
-
-.lobby .panel {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.lobby h2 {
-  font-family: var(--display);
-  font-weight: 700;
-  font-size: 1.45rem;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-}
-
-.lobby h2 .count {
-  font-family: var(--font);
-  font-size: 1.0625rem;
-  font-weight: 600;
-}
-
-@media (max-width: 48rem) {
-  .lobby-columns {
-    grid-template-columns: 1fr;
-    padding: 1.25rem;
-  }
-
-  .lobby-stack + .lobby-stack {
-    margin: 1.6rem 0 0;
-    padding: 1.6rem 0 0;
-    border-left: 0;
-    border-top: 1px solid var(--rule);
-  }
 }
 
 .start {
@@ -889,33 +790,42 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   padding: 0 9.9rem 0 0.75rem;
   background: var(--band);
   color: var(--on-band);
-  /* Bleeds to the window's edges. */
+  /* Bleeds to the window's side edges, and up behind a notch. */
   box-shadow: 0 0 0 100vmax var(--band);
-  clip-path: inset(0 -100vmax);
+  clip-path: inset(calc(-1 * var(--safe-top)) -100vmax 0);
 }
 
-/* The wordmark art in the band, its glow fading into the plum. */
+/* The wordmark art in the band, its glow fading into the plum. It gives way when space is short. */
 .band-wordmark {
   display: block;
+  flex: 0 1 8.66rem;
+  min-width: 0;
+  width: 8.66rem;
   height: 2.8rem;
-  width: auto;
+  object-fit: contain;
+  object-position: left center;
 }
 
-/* The narrowest phones: a smaller wordmark and buttons, and the balance drops its coin and keeps the number. */
-@media (max-width: 24rem) {
+/* Phones and other touch screens: full-size buttons, in pixels so large text can't crowd the band. */
+@media (max-width: 30rem), (pointer: coarse) {
   .topbar {
-    padding-right: 8.4rem;
+    padding-right: calc(3 * 48px + 2 * 6px + 12px);
   }
 
-  .band-wordmark {
-    height: 2.2rem;
+  body:has(.topbar) .corner {
+    top: calc(max(2px, (3.4rem - 48px) / 2) + var(--safe-top));
+    right: calc(6px + var(--safe-right));
+    gap: 6px;
   }
 
   body:has(.topbar) .corner .icon {
-    width: 2.2rem;
-    height: 2.2rem;
+    width: 48px;
+    height: 48px;
   }
+}
 
+/* The narrowest phones: the balance drops its coin and keeps the number. */
+@media (max-width: 24rem) {
   .topbar .nav-coins svg {
     display: none;
   }
@@ -927,7 +837,8 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
 
 .table-layout {
   display: grid;
-  grid-template-columns: minmax(24rem, 1.18fr) minmax(0, 1fr);
+  /* The tray's floor gives way at large text, so the pad is never squeezed to nothing. */
+  grid-template-columns: minmax(min(24rem, 46%), 1.18fr) minmax(0, 1fr);
   gap: 1.5rem;
   align-items: stretch;
 }
@@ -1007,7 +918,8 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
 @media (max-width: 30rem) {
   .status.headline,
   .turn-banner.yours .status.headline {
-    font-size: 1.9rem;
+    /* "Your turn" stays on one line, even at Extra large. */
+    font-size: min(1.9rem, 8.4vw);
   }
 }
 
@@ -1043,6 +955,14 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   gap: 0.35rem;
   /* Room for the biggest set of actions, so the tray never jumps. */
   min-height: 8.8rem;
+}
+
+.action-dock {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
 }
 
 .action-row {
@@ -1245,12 +1165,6 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   min-width: 0;
 }
 
-.pad-title {
-  margin: 0.55rem 0 0.15rem;
-  font-size: 1.0625rem;
-  color: var(--quiet);
-}
-
 /* One tab per player across the top of the sheet; the chosen one wears their tint. */
 .pad-tabs {
   display: flex;
@@ -1397,10 +1311,22 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   color: var(--text);
 }
 
+/* The sheet measures itself, so the columns and what's written in them can fit any number of cards. */
+.pad-sheet {
+  margin-top: 0.4rem;
+  container: sheet / inline-size;
+}
+
 .pad {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
+}
+
+/* The box names take what the cards leave, between a narrow column and a roomy one. */
+.pad thead th:first-child {
+  width: clamp(min(6.6rem, 36cqw), 100cqw - var(--cards) * 5.4rem, 12rem);
 }
 
 .pad th,
@@ -1421,6 +1347,21 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   white-space: nowrap;
 }
 
+.pad-cell,
+.pad-head {
+  display: block;
+  container-type: inline-size;
+}
+
+.corner-word {
+  display: none;
+}
+
+.bonus-count {
+  display: none;
+  font-weight: 800;
+}
+
 .pad .mult {
   font-weight: 600;
 }
@@ -1430,13 +1371,17 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   font-family: var(--display);
   font-weight: 500;
   letter-spacing: 0.01em;
-  white-space: nowrap;
 }
 
 .box-label {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  column-gap: 0.5rem;
+  container-type: inline-size;
+}
+
+.box-name {
+  min-width: 0;
 }
 
 .die-glyph {
@@ -1468,7 +1413,6 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
 .pad td {
   position: relative;
   text-align: center;
-  min-width: 4.5rem;
 }
 
 .pad tr.lower-start > * {
@@ -1543,11 +1487,13 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  min-width: 2.75rem;
+  flex-wrap: wrap;
+  min-width: min(2.75rem, 100%);
   min-height: min(1.75rem, calc(var(--row, 2.65rem) - 0.3rem));
   padding: 0 0.6rem;
   line-height: 1.1;
-  border: 1.5px dashed var(--quiet);
+  /* A zero is faint on purpose: with several cards there are far more of them than scores. */
+  border: 1.5px dashed var(--rule);
   border-radius: 0.55rem;
   background: transparent;
   color: var(--quiet);
@@ -1576,6 +1522,7 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
 .preview.scores,
 .preview.chosen {
   width: 100%;
+  max-width: 12rem;
   min-height: calc(var(--row, 2.65rem) - 0.4rem);
   font-size: 1.15rem;
 }
@@ -1584,13 +1531,13 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   border: 0;
   background: var(--option);
   color: var(--on-option);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--shadow) 10%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--strong) 45%, transparent);
 }
 
 .preview.scores:hover:not(:disabled) {
   transform: translateY(-1px);
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--shadow) 10%, transparent),
+    inset 0 0 0 1.5px var(--strong),
     var(--shadow-sm);
 }
 
@@ -1618,6 +1565,10 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   font-size: 1.0625rem;
   font-weight: 800;
   display: inline-block;
+}
+
+.preview.chosen {
+  container-type: inline-size;
 }
 
 .upper-row th,
@@ -1656,12 +1607,117 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   color: var(--on-strong);
 }
 
+/* ---------- The pad when space is short: several cards, large text or a narrow screen ---------- */
+
+@container sheet (max-width: 26rem) {
+  .pad th,
+  .pad td {
+    padding-inline: 0.12rem;
+  }
+
+  .pad .die-glyph {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  .pad .box-label {
+    column-gap: 0.3rem;
+  }
+
+  .pad .preview {
+    padding-inline: 0.15rem;
+    column-gap: 0.2rem;
+  }
+
+  .pad .preview.zero {
+    width: 100%;
+  }
+}
+
+/* Where the headings are bare numbers, the corner says once what they count. */
+@container sheet (max-width: 15.8rem) {
+  .pad[data-cards='3'] .corner-word {
+    display: block;
+    text-align: left;
+  }
+}
+
+@container sheet (max-width: 20.2rem) {
+  .pad[data-cards='4'] .corner-word {
+    display: block;
+    text-align: left;
+  }
+}
+
+@container sheet (max-width: 23.6rem) {
+  .pad[data-cards='5'] .corner-word {
+    display: block;
+    text-align: left;
+  }
+}
+
+@container (max-width: 3.2rem) {
+  .card-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .pad-head .mult {
+    display: block;
+  }
+}
+
+/* A box name column too narrow for the points as well. */
+@container (max-width: 9.6rem) {
+  .box-points {
+    display: none;
+  }
+}
+
+/* A chosen score in a narrow column keeps its number and drops the tick; the fill still says it. */
+@container (max-width: 3.4rem) {
+  .preview.chosen svg {
+    display: none;
+  }
+}
+
+@container (max-width: 5.6rem) {
+  .bonus-boxes {
+    gap: 0.15rem;
+  }
+
+  .pad .bonus-boxes span {
+    width: 1.05rem;
+    height: 1.05rem;
+    border-radius: 0.3rem;
+  }
+}
+
+@container (max-width: 3.5rem) {
+  .bonus-boxes {
+    display: none;
+  }
+
+  .bonus-count {
+    display: inline;
+  }
+}
+
+@container (max-width: 3rem) {
+  .upper-of {
+    display: block;
+  }
+}
+
 /* ---------- Laptop: everything in one window ---------- */
 
-@media (min-width: 52.01rem) {
+@media (min-width: 52.01rem) and (min-height: 34.01rem) {
   .screen.game {
     /* The band takes its 3.4rem; the table fills the rest of the window. */
-    height: calc(100dvh - 3.4rem);
+    height: calc(100dvh - 3.4rem - var(--safe-top) - var(--safe-bottom));
   }
 
   .table-layout {
@@ -1676,7 +1732,7 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   /* The tray takes whatever height is left; the scene fits itself to it. */
   .dice-stage {
     flex: 1;
-    min-height: 12rem;
+    min-height: min(12rem, 32dvh);
     aspect-ratio: auto;
   }
 
@@ -1686,7 +1742,7 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
    */
   .pad-col {
     /* Roughly the window less the chrome, over 16 rows; previews track it. */
-    --row: clamp(1.75rem, calc((100dvh - 14rem) / 16), 2.65rem);
+    --row: clamp(1.4rem, calc((100dvh - 12.5rem) / 16), 2.65rem);
     display: flex;
     flex-direction: column;
     max-height: 100%;
@@ -1715,137 +1771,324 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   .pad-col .pad td {
     padding-block: 0.05rem;
   }
+
+  /* The sticker editor opens over the tray, so it never pushes the table past the window. */
+  .hotbar-editor {
+    position: absolute;
+    bottom: calc(100% + 0.4rem);
+    left: 0;
+    right: 0;
+    max-height: 60dvh;
+    overflow-y: auto;
+  }
 }
+
+/* ---------- Anywhere the pad scrolls with the page: rows a finger can hit ---------- */
+
+@media (max-width: 52rem), (max-height: 34rem) {
+  .pad-col {
+    --row: 3.25rem;
+  }
+
+  .pad-col .pad .preview {
+    width: 100%;
+    min-height: calc(var(--row) - 0.4rem);
+  }
+
+  .tray-actions {
+    min-height: 0;
+  }
+
+  /* Space is short, so Write it in and Roll stay one compact row. */
+  .action-dock .primary.big {
+    min-width: 0;
+    padding-block: 0.35rem;
+    font-size: 1.0625rem;
+  }
+
+  /* If it takes two lines, even ones: the card number is never left on its own. */
+  .action-dock .write {
+    text-wrap: balance;
+  }
+
+  /* The words say it; the tick only takes width from them. */
+  .action-dock .write svg {
+    display: none;
+  }
+
+  /* "Roll" over "1 left", so Write it in keeps most of the width. */
+  .action-dock .roll-again {
+    flex-direction: column;
+    gap: 0;
+    padding: 0 0.9rem;
+    line-height: 1.2;
+  }
+
+  .action-dock .roll-again .sep {
+    display: none;
+  }
+
+  /* Rows are tall here, so a narrow column writes the points under the name. */
+  .box-label {
+    flex-wrap: wrap;
+  }
+
+  @container (max-width: 9.6rem) {
+    .box-points {
+      display: block;
+      flex-basis: 100%;
+    }
+
+    .box-points::before {
+      content: none;
+    }
+  }
+}
+
+/* ---------- One column: narrow windows and upright phones ---------- */
 
 @media (max-width: 52rem) {
   .table-layout {
     grid-template-columns: 1fr;
   }
+
+  /*
+   * The next thing to do is pinned to the foot of the window: Roll and Write it
+   * in stay in reach however far down the pad you've scrolled.
+   */
+  .action-dock:not(:empty) {
+    position: fixed;
+    z-index: 25;
+    inset: auto 0 0;
+    width: auto;
+    padding: 0.6rem calc(0.6rem + var(--safe-right)) calc(0.6rem + var(--safe-bottom))
+      calc(0.6rem + var(--safe-left));
+    border-top: 1px solid var(--rule);
+    background: var(--bg);
+    box-shadow: 0 -0.5rem 1.2rem -0.9rem color-mix(in srgb, var(--shadow) 40%, transparent);
+  }
+
+  /* Room under the last row for the pinned actions, which are taller once a box is picked. */
+  .screen.game:has(.action-dock:not(:empty)) {
+    padding-bottom: 5.8rem;
+  }
+
+  .screen.game:has(.action-dock .write) {
+    padding-bottom: 7.5rem;
+  }
+
+  .screen.game:has(.action-dock .confirm-zero) {
+    padding-bottom: 10rem;
+  }
+
+  /*
+   * The stage is capped by the window's height, so it and the actions share the first screenful.
+   * On a portrait phone the tray lies on its side (DiceTray turns the camera at 30rem).
+   */
+  .dice-stage {
+    width: min(
+      100%,
+      max(
+        14rem,
+        calc((100dvh - 16rem - var(--safe-top) - var(--safe-bottom)) * var(--stage-aspect))
+      )
+    );
+    margin-inline: auto;
+  }
 }
 
-/* ---------- Results ---------- */
+@media (max-width: 30rem) {
+  .screen.game {
+    padding-inline: 0.6rem;
+  }
 
-.results {
-  max-width: 42rem;
+  /*
+   * The turned camera keeps headroom for flying dice on the right, which draws the tray left
+   * of centre. Sliding the picture (and the buttons over the dice) inside the stage takes most
+   * of that back without costing the dice any size.
+   */
+  .dice-stage:not(.flat) {
+    overflow: clip;
+  }
+
+  .dice-stage:not(.flat) > .scene,
+  .dice-stage:not(.flat) > .die-buttons {
+    position: absolute;
+    inset: 0;
+    translate: 5% 0;
+  }
+
+  .pad-col {
+    padding-inline: 0.5rem;
+  }
 }
 
-/* The winner on a plum plate, with a burst of sparkles as the name arrives. */
-.winner-banner {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: 11rem;
-  padding: 2rem 1.5rem;
-  border-radius: var(--radius-lg);
-  background: var(--band);
-  color: var(--on-band);
-  box-shadow: var(--shadow-md);
-  overflow: hidden;
+/* ---------- A phone on its side: the dice stay put while the pad scrolls beside them ---------- */
+
+@media (min-width: 52.01rem) and (max-height: 34rem) {
+  .screen.game {
+    padding-block: 0.4rem;
+  }
+
+  .table-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  /*
+   * Exactly one window tall. The banner shares its row with End game and Stickers, so the
+   * dice get every line that is left.
+   */
+  .table-layout > .tray-col {
+    container: tray / inline-size;
+    position: sticky;
+    top: calc(var(--safe-top) + 0.4rem);
+    align-self: start;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    column-gap: 0.4rem;
+    height: calc(100dvh - 4.2rem - var(--safe-top) - var(--safe-bottom));
+  }
+
+  .tray-col > .turn-banner {
+    grid-area: 1 / 1;
+    min-height: 48px;
+    gap: 0.6rem;
+  }
+
+  .tray-col > .nudge-bar {
+    grid-area: 2 / 1 / auto / -1;
+  }
+
+  .tray-col > .dice-stage {
+    grid-area: 3 / 1 / auto / -1;
+    height: 100%;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+
+  .tray-col > .tray-actions {
+    grid-area: 4 / 1 / auto / -1;
+    min-height: 0;
+  }
+
+  .tray-col > .end-game-link {
+    grid-area: 1 / 2;
+    align-self: center;
+    min-height: 48px;
+  }
+
+  /* Its "are you sure" opens over the dice. */
+  .tray-col > .end-game {
+    grid-area: 3 / 1 / auto / -1;
+    z-index: 22;
+    align-self: center;
+  }
+
+  .tray-col > .hotbar {
+    grid-area: 1 / 3;
+    align-self: center;
+    justify-items: end;
+  }
+
+  .turn-banner .avatar {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+
+  .status.headline,
+  .turn-banner.yours .status.headline {
+    overflow-wrap: break-word;
+    font-size: 1.25rem;
+  }
+
+  /*
+   * Someone else is up: their name needs the whole row, and with nothing to press, End game
+   * and Stickers move down to where Roll would be.
+   */
+  .tray-col > .turn-banner:not(.yours) {
+    grid-area: 1 / 1 / auto / -1;
+  }
+
+  .tray-col > .turn-banner:not(.yours) ~ .end-game-link {
+    grid-area: 5 / 1;
+    justify-self: start;
+  }
+
+  .tray-col > .turn-banner:not(.yours) ~ .hotbar {
+    grid-area: 5 / 3;
+  }
+
+  .tray-col > .turn-banner:not(.yours) ~ .hotbar .hotbar-row,
+  .tray-col > .turn-banner:not(.yours) ~ .hotbar .hotbar-editor {
+    top: auto;
+    bottom: calc(100% + 0.4rem);
+  }
+
+  /* The Roll button counts the rolls; the dots would only take room here. */
+  .turn-banner .roll-dots {
+    display: none;
+  }
+
+  .tray-col .hint:not(.must) {
+    display: none;
+  }
+
+  .tray-col .hotbar-toggle {
+    display: inline-flex;
+  }
+
+  .tray-col .hotbar:not(.shown) .hotbar-row,
+  .tray-col .hotbar:not(.shown) .hotbar-editor {
+    display: none;
+  }
+
+  .tray-col .hotbar-row,
+  .tray-col .hotbar-editor {
+    position: absolute;
+    top: calc(100% + 0.4rem);
+    right: 0;
+    width: min(24rem, 80vw);
+    max-width: none;
+    max-height: 60dvh;
+    flex-wrap: wrap;
+    overflow-y: auto;
+    border: 1px solid var(--rule);
+    background: var(--pad);
+    box-shadow: var(--shadow-lg);
+  }
+
+  /* With the editor open, it takes the row's place. */
+  .tray-col .hotbar-row:has(+ .hotbar-editor) {
+    display: none;
+  }
+
+  /* Large text: a smaller face and a picture for Stickers, so the headline keeps its room. */
+  @container tray (max-width: 18rem) {
+    .tray-col .hotbar-toggle {
+      padding: 0;
+    }
+
+    .tray-col .hotbar-toggle img {
+      display: block;
+    }
+
+    .tray-col .hotbar-toggle span {
+      display: none;
+    }
+
+    .turn-banner .avatar {
+      width: 1.8rem;
+      height: 1.8rem;
+    }
+  }
 }
 
-.winner-banner .wordmark {
-  position: relative;
-  text-align: center;
-  font-size: clamp(2.4rem, 6vw, 3.4rem);
-  color: var(--on-band);
-  text-wrap: balance;
-}
-
-/* The standings: rows ruled on one sheet, totals large in each player's ink. */
-.standings {
-  list-style: none;
-  padding: 0.25rem 0;
-  margin: 0;
-  display: grid;
-  border: 1px solid color-mix(in srgb, var(--rule) 70%, transparent);
-  border-radius: var(--radius-lg);
-  background: var(--pad);
-  box-shadow:
-    0 1px 2px color-mix(in srgb, var(--shadow) 6%, transparent),
-    0 14px 34px -14px color-mix(in srgb, var(--shadow) 28%, transparent);
-}
-
-.standings .standing {
-  padding: 0.9rem 1.4rem;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.standings .standing + .standing {
-  border-top: 1px solid var(--rule);
-}
-
-.standing.top .standing-name {
-  font-family: var(--display);
-  font-weight: 700;
-  font-size: 1.6rem;
-  line-height: 1.15;
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-}
-
-.rank {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 50%;
-  background: var(--bg);
-  color: var(--text);
-  font-weight: 800;
-}
-
-.standing.top .rank {
-  background: var(--strong);
-  color: var(--on-strong);
-}
-
-.standing-name {
-  font-size: 1.15rem;
-  font-weight: 600;
-}
-
-.standing.top .total {
-  font-size: 3rem;
-}
-
-.standings .total {
-  margin-left: auto;
-  font-weight: 800;
-  font-size: 2.2rem;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
-
-.bonus-note {
-  margin: 0.4rem 0 0;
-  font-weight: 700;
-}
-
-.card-totals {
-  width: 100%;
-  font-variant-numeric: tabular-nums;
-}
-
-.card-totals th {
-  text-align: left;
-  font-weight: 600;
-}
-
-.card-totals td {
-  text-align: right;
-}
-
-.relaunch {
-  text-align: center;
+/* The technical reason under a plain message: there to read out, not to be the message. */
+.detail {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* Sparkles: small four-point stars that burst out, twinkle and fade. Decoration only. */
@@ -1894,14 +2137,25 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
 
 /* ---------- Stickers ---------- */
 
-/* The hotbar: favorite stickers in a row under the turn banner, one click each. */
+/* The hotbar: favorite stickers in a quiet row under the actions, one click each. */
 .hotbar {
   position: relative;
   z-index: 20;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.4rem;
-  justify-items: start;
-  margin-bottom: 0.4rem;
+  justify-items: center;
+}
+
+.hotbar-toggle {
+  display: none;
+}
+
+.hotbar-toggle img {
+  display: none;
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
 }
 
 .hotbar-row,
@@ -1916,15 +2170,15 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
 }
 
 .hotbar-row {
+  justify-content: center;
   align-items: center;
-  padding: 0.3rem;
-  border: 1px solid var(--rule);
+  padding: 0.2rem;
   border-radius: var(--radius-lg);
-  background: var(--pad);
 }
 
 .hotbar-slot {
   position: relative;
+  flex: none;
   width: 3rem;
   height: 3rem;
   padding: 0.2rem;
@@ -1951,19 +2205,29 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   opacity: 0.45;
 }
 
-.hotbar-key {
-  position: absolute;
-  top: 0.05rem;
-  left: 0.25rem;
-  font-family: var(--display);
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--text);
+.hotbar-edit {
+  flex: none;
+  padding: 0 0.8rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--quiet);
 }
 
-.hotbar-edit {
-  padding: 0 0.7rem;
-  font-size: 0.9rem;
+/* Narrower screens: slightly smaller stickers, so the free eight sit on one line. */
+@media (max-width: 75rem) {
+  .hotbar-row {
+    gap: 0.1rem;
+  }
+
+  .hotbar-slot {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .hotbar-slot img {
+    width: 2.1rem;
+    height: 2.1rem;
+  }
 }
 
 .hotbar-editor {
@@ -1980,7 +2244,6 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
 
 .hotbar-hint {
   margin: 0;
-  font-size: 0.9rem;
 }
 
 .hotbar-order li {
@@ -1989,79 +2252,14 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
 }
 
 .hotbar-order button {
-  min-width: 2rem;
-  min-height: 2rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
   padding: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hotbar-slot:hover:not(:disabled) {
     transform: none;
-  }
-}
-
-@media (max-width: 30rem) {
-  .hotbar-slot {
-    width: 2.75rem;
-    height: 2.75rem;
-  }
-  .hotbar-slot img {
-    width: 2rem;
-    height: 2rem;
-  }
-}
-
-/* Phones: three cards must fit beside the labels, so the pad tightens up instead of clipping. */
-@media (max-width: 30rem) {
-  .pad-col .pad th,
-  .pad-col .pad td {
-    padding-inline: 0.2rem;
-  }
-
-  .pad-col .pad {
-    table-layout: fixed;
-  }
-
-  .pad-col .pad thead th:first-child {
-    width: 6.5rem;
-  }
-
-  .pad-col .pad td {
-    min-width: 0;
-  }
-
-  .pad-col .pad tbody th {
-    font-size: 0.9rem;
-    white-space: normal;
-    line-height: 1.1;
-  }
-
-  .pad-col .pad .die-glyph {
-    width: 1.1rem;
-    height: 1.1rem;
-  }
-
-  .pad-col .pad .box-label {
-    gap: 0.3rem;
-  }
-
-  .pad-col .pad .preview {
-    min-width: 0;
-    padding: 0 0.3rem;
-  }
-
-  .pad-col .pad .preview.zero {
-    width: 100%;
-  }
-
-  .pad-col .pad .bonus-boxes {
-    gap: 0.15rem;
-  }
-
-  .pad-col .pad .bonus-boxes span {
-    width: 1.05rem;
-    height: 1.05rem;
-    border-radius: 0.3rem;
   }
 }
 
@@ -2158,4 +2356,26 @@ body:has(.topbar) .corner .icon:hover:not(:disabled) {
   100% {
     opacity: 0;
   }
+}
+
+/* Dice left from the turn before: dimmed, and labelled, so nobody takes them for their own. */
+.dice-stage.resting > .scene,
+.dice-stage.resting > .die-buttons {
+  opacity: 0.55;
+}
+.resting-note {
+  position: absolute;
+  left: 50%;
+  bottom: 0.25rem;
+  translate: -50% 0;
+  max-width: calc(100% - 1rem);
+  margin: 0;
+  padding: 0.15rem 0.8rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border-radius: 999px;
+  background: var(--band);
+  color: var(--on-band);
+  pointer-events: none;
 }

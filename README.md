@@ -108,11 +108,19 @@ common item takes about three games with one win.
 - **Wearing**: one item per slot (dice skin, brew, celebration); an empty slot is the default
   look. What a player wears is in `Seat.equipped`, which everyone at the table sees. It can only be
   changed in the lobby, before the game starts.
-- **Goal pin**: pin one item to see a progress bar toward it in the lobby. It is stored on the
-  server, so it follows you across devices.
-- **Sticker packs** (`packages/shared/src/packs.ts`) are the first things on sale: owning a pack
-  unlocks its stickers in the reaction tray. The art is placeholder vector for now; the prompts for
-  the real art are in `docs/specs/02-spec-shop-inventory-equipping/nano-banana-prompts.md`.
+- **Goal pin**: pin one item you cannot afford yet to see a progress bar toward it in the lobby.
+  It is stored on the server, so it follows you across devices.
+- **Sticker packs** (`packages/shared/src/packs.ts`): four packs of three stickers each, at the common
+  price. Owning one unlocks its stickers in the reaction picker. `PACKS_FOR_SALE` switches them in
+  or out of the shop. The art is `apps/web/src/art/stickers/packs/`, and the Cat Parade strip is
+  `apps/web/src/art/celebrations/catParade/`. To add or redo art, follow
+  `docs/specs/shop-art-prompts.md`, drop the pictures in `art-inbox/` (not committed) and run
+  `node import-art.mjs` in `e2e/`: it cuts out the flat background and fits each picture.
+- **Picture dice**: some dice skins wear a picture (`apps/web/src/art/dice/`), one square cut from a
+  sample sheet by the same tool. The prompt and steps are at the end of
+  `docs/specs/shop-art-prompts.md`.
+- **Shop pictures**: each dice skin and brew has a rendered picture in `apps/web/src/art/shop/`.
+  After adding or changing one, run `e2e/shop-pictures.mjs` (the steps are at the top of the file).
 - **Guests** can shop only where `GUEST_LOGIN` is on (local dev and e2e).
 
 The shop talks to the table room with `buy`, `equip` and `goal` messages and hears back a private

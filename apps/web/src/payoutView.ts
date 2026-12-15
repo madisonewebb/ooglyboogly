@@ -1,21 +1,29 @@
+import { FINISH_COINS, scaled, SOLO_COINS, YATZY_COINS } from '@rollhouse/rules';
 import type { PayoutMessage, SeatPayoutInfo } from '@rollhouse/shared';
 
 /** "1 coin", "20 coins". */
 export const coinsText = (n: number): string => `${n} ${n === 1 ? 'coin' : 'coins'}`;
 
+/** How coins are earned in the game being set up, in the rules' own numbers. */
+export function earnLine(cards: number, players: number): string {
+  if (players === 1) return `Playing alone earns ${coinsText(SOLO_COINS)}.`;
+  const finish = scaled(FINISH_COINS, cards);
+  return `This game pays ${coinsText(finish)} for finishing, ${finish} more for winning and ${scaled(YATZY_COINS, cards)} for a Yatzy.`;
+}
+
 /** What one seat earned and why, ready to print under their name. */
 export interface CoinLine {
   /** "+20 coins". */
   label: string;
-  /** "finished 10, won 10, Yatzy 3", leaving out whatever was zero. */
+  /** "10 for finishing, 10 for winning, 3 for a Yatzy", leaving out whatever was zero. */
   breakdown: string;
 }
 
 export function coinLine(seat: SeatPayoutInfo): CoinLine {
   const parts = [
-    seat.finish > 0 ? `finished ${seat.finish}` : '',
-    seat.win > 0 ? `won ${seat.win}` : '',
-    seat.yatzy > 0 ? `Yatzy ${seat.yatzy}` : '',
+    seat.finish > 0 ? `${seat.finish} for finishing` : '',
+    seat.win > 0 ? `${seat.win} for winning` : '',
+    seat.yatzy > 0 ? `${seat.yatzy} for a Yatzy` : '',
   ].filter(Boolean);
   return { label: `+${coinsText(seat.coins)}`, breakdown: parts.join(', ') };
 }

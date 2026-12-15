@@ -12,8 +12,19 @@ beforeEach(() => {
   vi.stubGlobal('document', {
     createElement: () => ({ width: 0, height: 0, getContext: () => ctx }),
   });
+  // Nothing can fetch an image here; each test says when a picture has arrived.
+  vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((_url, onLoad) => {
+    const texture = new THREE.Texture<HTMLImageElement>();
+    arrive = () => onLoad?.(texture);
+    return texture;
+  });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+let arrive = () => {};
 
 describe('SkinRig with no skin', () => {
   it('builds exactly the porcelain materials the scene always used', () => {
@@ -178,5 +189,24 @@ describe('flare timing', () => {
     expect(glintActive(0, null)).toBe(false);
     expect(glintActive(1000 + 4 * GLINT.stagger + GLINT.flare, 1000)).toBe(true);
     expect(glintActive(1000 + 4 * GLINT.stagger + GLINT.flare + GLINT.tail, 1000)).toBe(false);
+  });
+});
+
+describe('SkinRig with a picture skin', () => {
+  it('shows the plain color until the picture arrives, then the picture, and redraws', () => {
+    const redraw = vi.fn();
+    const rig = new SkinRig('blackGold', colors, true, redraw);
+    for (const m of rig.body) {
+      expect(m.map).toBeNull();
+      expect(m.color.getHexString()).toBe(new THREE.Color(SKINS.blackGold.body).getHexString());
+    }
+    arrive();
+    for (const m of rig.body) {
+      expect(m.map).not.toBeNull();
+      expect(m.emissiveMap).toBe(m.map);
+      expect(m.color.getHexString()).toBe('ffffff');
+    }
+    expect(redraw).toHaveBeenCalledOnce();
+    rig.dispose();
   });
 });
