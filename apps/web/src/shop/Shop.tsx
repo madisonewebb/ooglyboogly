@@ -269,10 +269,11 @@ interface Props {
   wallet: WalletMessage | null;
   send: Send;
   onClose: () => void;
+  onInventory: () => void;
 }
 
 /** The shop, opened from the lobby. */
-export function Shop({ wallet, send, onClose }: Props) {
+export function Shop({ wallet, send, onClose, onInventory }: Props) {
   // The card waiting on "Yes, buy it". Only one at a time.
   const [confirming, setConfirming] = useState<string | null>(null);
   return (
@@ -289,6 +290,9 @@ export function Shop({ wallet, send, onClose }: Props) {
             <span className="amount">{wallet?.balance ?? 0}</span>
             <span className="quiet">{wallet?.balance === 1 ? 'coin' : 'coins'}</span>
           </p>
+          <button type="button" onClick={onInventory}>
+            Your things
+          </button>
         </header>
         {wallet && !wallet.canBuy && (
           <p className="panel">Guests cannot spend coins. Sign in with Discord to shop.</p>

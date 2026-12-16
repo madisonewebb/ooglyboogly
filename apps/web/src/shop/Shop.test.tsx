@@ -27,7 +27,7 @@ const noop = () => {};
 const shop = (w: WalletMessage | null) =>
   renderToString(
     <PrefsProvider>
-      <Shop wallet={w} send={noop} onClose={noop} />
+      <Shop wallet={w} send={noop} onClose={noop} onInventory={noop} />
     </PrefsProvider>,
   );
 
@@ -43,6 +43,7 @@ describe('Shop', () => {
     const html = shop(wallet());
     expect(html).toContain('data-testid="shop-balance"');
     expect(html).toMatch(/shop-balance"[^>]*>.*?55/);
+    expect(html).toContain('Your things');
     for (const title of ['Dice skins', 'Brews', 'Celebrations']) {
       expect(html).toContain(title);
     }
@@ -171,7 +172,7 @@ describe('Shop', () => {
 
 describe('WalletPanel', () => {
   const panel = (w: WalletMessage | null) =>
-    renderToString(<WalletPanel wallet={w} onShop={noop} />);
+    renderToString(<WalletPanel wallet={w} onShop={noop} onInventory={noop} />);
 
   it('shows the balance, the shop button and the goal bar', () => {
     const html = panel(wallet({ goal: 'violetMurk', balance: 30 }));
@@ -226,6 +227,7 @@ describe('the lobby', () => {
     const html = render(wallet({ goal: 'violetMurk', balance: 12 }));
     expect(html).toContain('data-testid="lobby-balance"');
     expect(html).toContain('Open the shop');
+    expect(html).toContain('Open your inventory');
     expect(html).toContain('Saving for');
     expect(html).toContain('Bone, Swamp');
     // Bea wears nothing, so no look line for her.

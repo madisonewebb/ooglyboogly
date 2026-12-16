@@ -1,0 +1,110 @@
+/*
+ * The inventory screen. It reuses the shop's cards and grid (shop.css), so this only adds the
+ * "wearing now" list, the powers you hold and the empty state. Colors come only from the theme
+ * variables, so the pairs the contrast test checks are the only ones used. What is worn is always
+ * written in words ("Wearing it", "Default look"), never shown by color alone.
+ */
+
+.inventory-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.inventory-empty h3,
+.wearing h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.5rem;
+}
+
+.inventory-empty p {
+  margin: 0;
+}
+
+.inventory-empty .balance {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--display);
+  font-weight: 600;
+}
+
+.wearing {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.wearing-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.wearing-list li {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding-block: 0.3rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.wearing-list li:last-child {
+  border-bottom: 0;
+}
+
+.wearing-item {
+  font-family: var(--display);
+  font-weight: 700;
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+
+/* A phone: the slot and the name stack, and Take off sits beside them. */
+@media (max-width: 34rem) {
+  .wearing-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .wearing-slot {
+    grid-column: 1 / -1;
+    margin-bottom: -0.3rem;
+  }
+}
+
+.power-list {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.75rem;
+}
+
+.power-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.7rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--pad);
+}
+
+.power-name {
+  font-family: var(--display);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.power-list .have {
+  font-weight: 700;
+  color: var(--text);
+}

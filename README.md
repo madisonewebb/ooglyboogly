@@ -108,6 +108,10 @@ common item takes about three games with one win.
 - **Wearing**: one item per slot (dice skin, brew, celebration); an empty slot is the default
   look. What a player wears is in `Seat.equipped`, which everyone at the table sees. It can only be
   changed in the lobby, before the game starts.
+- **Inventory**: **Open your inventory** in the lobby (or **Your things** in the shop) lists only what
+  you own: what you have on in each slot, with a Take off button, every owned skin, brew,
+  celebration and sticker pack with Wear it or Take off, and the super powers you hold. It reads
+  the same private `wallet` message as the shop (`apps/web/src/shop/Inventory.tsx`).
 - **Goal pin**: pin one item you cannot afford yet to see a progress bar toward it in the lobby.
   It is stored on the server, so it follows you across devices.
 - **Sticker packs** (`packages/shared/src/packs.ts`): four packs of three stickers each, at the common
