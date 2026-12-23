@@ -21,6 +21,7 @@ import { tintOf, tintVars } from '../tint';
 import { saveTint } from '../tintPrefs';
 import { CheckIcon, CrownIcon } from '../icons';
 import { earnLine } from '../payoutView';
+import { Inventory } from '../shop/Inventory';
 import { Shop } from '../shop/Shop';
 import { lookLine } from '../shop/shopView';
 import { useWallet } from '../shop/WalletContext';
@@ -103,7 +104,8 @@ function summaryOf(s: LobbySettings): { cards: string; style: string } {
 
 export function Lobby({ lobby, table, userId, cdnBase }: Props) {
   const wallet = useWallet();
-  const [shopOpen, setShopOpen] = useState(false);
+  // Which screen of the lobby is showing: the table itself, the shop, or what you own.
+  const [view, setView] = useState<'table' | 'shop' | 'inventory'>('table');
   const [changing, setChanging] = useState(false);
   const me = lobby.seats.find((seat) => seat.user.id === userId);
   const takenBy = new Map(
@@ -121,8 +123,24 @@ export function Lobby({ lobby, table, userId, cdnBase }: Props) {
   const open = MAX_PLAYERS - lobby.seats.length;
   const summary = summaryOf(s);
 
-  if (shopOpen)
-    return <Shop wallet={wallet} send={table.send} onClose={() => setShopOpen(false)} />;
+  if (view === 'shop')
+    return (
+      <Shop
+        wallet={wallet}
+        send={table.send}
+        onClose={() => setView('table')}
+        onInventory={() => setView('inventory')}
+      />
+    );
+  if (view === 'inventory')
+    return (
+      <Inventory
+        wallet={wallet}
+        send={table.send}
+        onClose={() => setView('table')}
+        onShop={() => setView('shop')}
+      />
+    );
 
   return (
     <>
@@ -266,9 +284,19 @@ export function Lobby({ lobby, table, userId, cdnBase }: Props) {
                 type="button"
                 className="dock-shop"
                 aria-label="Open the shop"
-                onClick={() => setShopOpen(true)}
+                onClick={() => setView('shop')}
               >
                 Shop
+              </button>
+            )}
+            {wallet?.canBuy && (
+              <button
+                type="button"
+                className="dock-shop"
+                aria-label="Open your inventory"
+                onClick={() => setView('inventory')}
+              >
+                Inventory
               </button>
             )}
             {isHost ? (
@@ -294,7 +322,8 @@ export function Lobby({ lobby, table, userId, cdnBase }: Props) {
           <WalletPanel
             wallet={wallet}
             how={earnLine(s.cardsPerPlayer, lobby.seats.length)}
-            onShop={() => setShopOpen(true)}
+            onShop={() => setView('shop')}
+            onInventory={() => setView('inventory')}
           />
         </div>
       </main>

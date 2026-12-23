@@ -64,6 +64,9 @@ test('earn coins, buy a skin in the shop, wear it, and see it at the table', asy
   expect(await balanceOf(page, 'lobby-balance')).toBe(earned);
   // The band shows the same balance, in the lobby and in the shop.
   expect(await balanceOf(page, 'nav-balance')).toBe(earned);
+  // Nothing owned yet: the inventory says so, and has a way on to the shop.
+  await page.getByRole('button', { name: 'Open your inventory' }).click();
+  await expect(page.getByRole('heading', { name: 'Nothing yet' })).toBeVisible();
   await page.getByRole('button', { name: 'Open the shop' }).click();
   expect(await balanceOf(page, 'shop-balance')).toBe(earned);
   expect(await balanceOf(page, 'nav-balance')).toBe(earned);
@@ -127,6 +130,21 @@ test('earn coins, buy a skin in the shop, wear it, and see it at the table', asy
   await page.getByRole('button', { name: 'Back to the table' }).click();
   await expect(page.locator('.seat-look')).toContainText('Bone');
   await shoot('lobby-wearing');
+
+  // The inventory shows what is on and what is owned, and takes it off and puts it back.
+  await page.getByRole('button', { name: 'Open your inventory' }).click();
+  await expect(page.getByTestId('wearing-diceSkin')).toContainText('Bone');
+  await expect(page.getByTestId('wearing-brew')).toContainText('Default look');
+  await expect(page.getByTestId('owned-bone')).toContainText('Wearing it');
+  await expect(page.getByTestId('owned-obsidian')).toHaveCount(0);
+  await shoot('inventory');
+  await page.getByTestId('wearing-diceSkin').getByRole('button', { name: 'Take off Bone' }).click();
+  await expect(page.getByTestId('wearing-diceSkin')).toContainText('Default look');
+  await expect(page.getByTestId('owned-bone')).toContainText('In your bag');
+  await page.getByRole('button', { name: 'Wear Bone' }).click();
+  await expect(page.getByTestId('owned-bone')).toContainText('Wearing it');
+  await page.getByRole('button', { name: 'Back to the table' }).click();
+  await expect(page.locator('.seat-look')).toContainText('Bone');
 
   // It is kept after a reload, and taking it off clears it.
   await page.reload();

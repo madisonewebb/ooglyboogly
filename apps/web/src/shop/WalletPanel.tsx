@@ -36,10 +36,12 @@ export function GoalBar({ wallet }: { wallet: WalletMessage }) {
 export function WalletPanel({
   wallet,
   onShop,
+  onInventory,
   how,
 }: {
   wallet: WalletMessage | null;
   onShop: () => void;
+  onInventory: () => void;
   /** How coins are earned in the game being set up. */
   how?: string;
 }) {
@@ -57,6 +59,14 @@ export function WalletPanel({
       {how && <p className="quiet">{how}</p>}
       <button type="button" className="shop-open" onClick={onShop}>
         Open the shop
+      </button>
+      <button
+        type="button"
+        className="shop-open"
+        aria-label="Open your inventory"
+        onClick={onInventory}
+      >
+        Inventory
       </button>
     </section>
   );
