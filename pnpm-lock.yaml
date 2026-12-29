@@ -243,8 +243,8 @@ importers:
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource/fredoka':
-        specifier: 5.3.1
-        version: 5.3.1
+        specifier: 6.0.0
+        version: 6.0.0
       '@react-three/fiber':
         specifier: 9.8.2
         version: 9.8.2(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
@@ -652,8 +652,8 @@ packages:
   '@fontsource/atkinson-hyperlegible-next@5.3.1':
     resolution: {integrity: sha512-1rns40sm/+KEdu4BfW71d5UTU/+VzuilnIyPSs/kWNl0hzJs43MPhzD9FlUopzNWK+zLOILcYFauymy8tLJN/A==}
 
-  '@fontsource/fredoka@5.3.1':
-    resolution: {integrity: sha512-SlxQ/5ycMIup/ydXYrXJylo2b1Mw9h4efFKtbJQc2HsKtJDz0229qr5wY7McOiwIxpY5xJKBk6y+sLyOAf1E+g==}
+  '@fontsource/fredoka@6.0.0':
+    resolution: {integrity: sha512-OYOtrtNoKMv6pao70YRNjdgwv5Ad4Da8/5sEtrJaaWjmwCd54K88TDGnSx1ilsEYcmA74tqh/ho5+mf4+G8Zeg==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2286,7 +2286,7 @@ snapshots:
 
   '@fontsource/atkinson-hyperlegible-next@5.3.1': {}
 
-  '@fontsource/fredoka@5.3.1': {}
+  '@fontsource/fredoka@6.0.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
